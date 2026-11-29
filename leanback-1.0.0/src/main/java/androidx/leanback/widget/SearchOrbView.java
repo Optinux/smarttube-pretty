@@ -382,7 +382,7 @@ public class SearchOrbView extends FrameLayout implements View.OnClickListener {
 
     public void setFocusedStrokeColor(@ColorInt int color) {
         mFocusedStrokeColor = color;
-        updateOrbStroke(mColorAnimationEnabled);
+        updateOrbStroke(mColorAnimationEnabled ? 1f : 0f);
     }
 
     private void updateColorAnimator() {
