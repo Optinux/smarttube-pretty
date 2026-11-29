@@ -676,7 +676,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
             int minCardHeightPx = Math.round(MIN_CARD_HEIGHT_DP * density);
             int maxCardHeightPx = Math.min(
                     Math.max(minCardHeightPx, gridView.getHeight() - mBrowsePaddingTopPx),
-                    mBaselineCardHeightPx + Math.round(64f * density));
+                    mBaselineCardHeightPx + Math.round(112f * density));
 
             // Top sits cleanly below top bar's lowest element by ?attr/browsePaddingTop;
             // bottom remains strictly anchored so rows below never move.
@@ -834,6 +834,19 @@ public class HeroSpotlightPresenter extends RowPresenter {
             mTitle.setMaxWidth(maxTextWidth);
             mChannel.setMaxWidth(maxTextWidth);
             mStats.setMaxWidth(maxTextWidth);
+
+            // Scale top scrim proportionally with card height so the fade-to-tone at the top
+            // edge stays visually consistent when the card grows upward beyond its baseline.
+            // Baseline: 44dp scrim at 256dp card height (~17.2%). Cap at 72dp to avoid overdraw.
+            float baselineCardHeightPx = mBaselineCardHeightPx > 0
+                    ? mBaselineCardHeightPx : Math.round(256f * density);
+            int topScrimTarget = Math.round(
+                    Math.min(72f * density, (44f * density) * ((float) cardHeight / baselineCardHeightPx)));
+            ViewGroup.LayoutParams topScrimLp = mScrimTop.getLayoutParams();
+            if (topScrimLp != null && topScrimLp.height != topScrimTarget) {
+                topScrimLp.height = topScrimTarget;
+                mScrimTop.setLayoutParams(topScrimLp);
+            }
 
             boolean isRtl = ViewCompat.getLayoutDirection(mCard) == ViewCompat.LAYOUT_DIRECTION_RTL;
             mHorizontalScrimDrawable.setScrimParams(mCurrentTone, mMediaStartFraction, isRtl);
