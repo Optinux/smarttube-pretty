@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Single source of truth for XML motion duration tiers (mirrors MotionSpec.java) -->
+    <integer name="m3_motion_fast_ms">150</integer>
+    <integer name="m3_motion_standard_ms">240</integer>
+    <integer name="m3_motion_slow_ms">380</integer>
+</resources>
