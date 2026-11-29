@@ -104,7 +104,7 @@
     <item name="lb_focus_zoom_factor_small" type="fraction">104%</item>
     <item name="lb_search_orb_focused_zoom" type="fraction">108%</item>
     <item format="float" name="lb_browse_header_select_scale" type="dimen">1.04</item>
-    <item format="integer" name="lb_browse_header_select_duration" type="dimen">@integer/m3_motion_fast_ms</item>
+    <item format="integer" name="lb_browse_header_select_duration" type="dimen">150</item>
     <integer name="lb_browse_headers_transition_delay">0</integer>
     <integer name="lb_browse_headers_transition_duration">@integer/m3_motion_standard_ms</integer>
     <integer name="lb_browse_rows_anim_duration">@integer/m3_motion_standard_ms</integer>
