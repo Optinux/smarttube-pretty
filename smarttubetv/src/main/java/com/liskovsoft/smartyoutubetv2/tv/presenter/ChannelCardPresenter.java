@@ -69,7 +69,7 @@ public class ChannelCardPresenter extends LongClickPresenter {
                 ViewUtil.getThemeColor(context, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
 
         mCornerRadius = context.getResources().getDimension(R.dimen.m3_pill_corner_radius);
-        mFocusStrokePx = context.getResources().getDimensionPixelSize(R.dimen.m3_focus_stroke_width);
+        mFocusStrokePx = ViewUtil.getTvFocusStrokePx(context);
         mNewStrokePx = 0;
         mHairlineStrokePx = 0;
 

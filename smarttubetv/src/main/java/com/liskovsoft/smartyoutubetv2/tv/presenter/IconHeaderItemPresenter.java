@@ -56,11 +56,11 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
         }
         mSecondaryContainerColor = ViewUtil.getThemeColor(context, R.attr.m3SecondaryContainer, R.color.m3_grey_secondary_container);
         mOnSecondaryContainerColor = ViewUtil.getThemeColor(context, R.attr.m3OnSecondaryContainer, R.color.m3_grey_on_secondary_container);
-        mOnSurfaceVariantColor = ViewUtil.getThemeColor(context, R.attr.m3OnSurfaceVariant, R.color.m3_on_surface_variant);
+        mOnSurfaceVariantColor = ViewUtil.getTvOnSurfaceVariantColor(context);
         mOutlineColor = ViewUtil.getThemeColor(context, R.attr.m3Outline, R.color.m3_grey_outline);
         mPrimaryColor = ViewUtil.getThemeColor(context, R.attr.m3Primary, R.color.m3_grey_primary);
         mPillCornerRadius = context.getResources().getDimension(R.dimen.m3_pill_corner_radius);
-        mFocusStrokeWidthPx = Math.max(1, Math.round(1.5f * context.getResources().getDisplayMetrics().density));
+        mFocusStrokeWidthPx = ViewUtil.getTvFocusStrokePx(context);
         mThemeResolved = true;
     }
 
@@ -165,7 +165,7 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
         if (label != null) {
             label.setTextColor(ColorUtils.blendARGB(mOnSurfaceVariantColor, mOnSecondaryContainerColor, level));
             label.setAlpha(1.0f);
-            label.setTypeface(Typeface.create("sans-serif-medium", level > 0.5f ? Typeface.BOLD : Typeface.NORMAL));
+            label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         }
 
         ImageView iconView = holder.view.findViewById(R.id.header_icon);

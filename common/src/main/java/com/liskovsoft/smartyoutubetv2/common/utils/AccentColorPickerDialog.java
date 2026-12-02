@@ -18,6 +18,7 @@ import android.widget.SeekBar.OnSeekBarChangeListener;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
 
 import com.liskovsoft.sharedutils.helpers.KeyHelpers;
@@ -98,7 +99,8 @@ public final class AccentColorPickerDialog {
             GradientDrawable swatchBg = new GradientDrawable();
             swatchBg.setShape(GradientDrawable.OVAL);
             swatchBg.setColor(currentColor);
-            swatchBg.setStroke(Math.max(1, Math.round(2f * density)), 0x66FFFFFF);
+            swatchBg.setStroke(Math.max(1, Math.round(2f * density)),
+                    ColorUtils.setAlphaComponent(derived.onSecondaryContainer, 140));
             previewSwatch.setBackground(swatchBg);
 
             GradientDrawable pillBg = new GradientDrawable();
@@ -106,7 +108,7 @@ public final class AccentColorPickerDialog {
             pillBg.setColor(derived.primary);
             previewPill.setBackground(pillBg);
             previewPill.setTextColor(derived.onPrimary);
-            previewHex.setTextColor(ColorUtils.setAlphaComponent(derived.onSecondaryContainer, 210));
+            previewHex.setTextColor(derived.onSecondaryContainer);
 
             previewHex.setText(hex);
             hueVal.setText(Math.round(hsl[0]) + "°");
@@ -147,8 +149,12 @@ public final class AccentColorPickerDialog {
         };
 
         float density = context.getResources().getDisplayMetrics().density;
-        int swatchSize = Math.round(40 * density);
+        int swatchSize = Math.round(44 * density);
         int swatchMargin = Math.round(4 * density);
+        M3Palette activePalette = ThemePaletteHelper.getActivePalette(context);
+        int focusOutlineColor = activePalette != null
+                ? activePalette.outline
+                : ContextCompat.getColor(context, R.color.dialog_text_color);
         for (int i = 0; i < QUICK_SWATCHES.length; i++) {
             int swatchColor = QUICK_SWATCHES[i];
             View btn = new View(context);
@@ -164,7 +170,7 @@ public final class AccentColorPickerDialog {
             focused.setShape(GradientDrawable.RECTANGLE);
             focused.setCornerRadius(12f * density);
             focused.setColor(swatchColor);
-            focused.setStroke(Math.round(2f * density), 0xEBECECF2);
+            focused.setStroke(Math.round(3f * density), focusOutlineColor);
             GradientDrawable normal = new GradientDrawable();
             normal.setShape(GradientDrawable.OVAL);
             normal.setColor(swatchColor);

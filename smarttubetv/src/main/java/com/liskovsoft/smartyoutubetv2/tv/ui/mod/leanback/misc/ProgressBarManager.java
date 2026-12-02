@@ -118,8 +118,25 @@ public final class ProgressBarManager {
 
     private static View createProgressBar(ViewGroup rootView, int position) {
         Context context = rootView.getContext();
+        float density = context.getResources().getDisplayMetrics().density;
+
+        FrameLayout container = new FrameLayout(context);
+        int containerPad = Math.round(20 * density);
+        container.setPadding(containerPad, containerPad, containerPad, containerPad);
+
+        int surfaceHigh = ViewUtil.getThemeColor(
+                context, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
+        int outlineVariant = ViewUtil.getThemeColor(
+                context, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
+        float cornerRadius = context.getResources().getDimension(R.dimen.m3_dialog_corner_radius);
+        int hairlinePx = context.getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
+        container.setBackground(ViewUtil.createRoundedDrawable(surfaceHigh, outlineVariant, hairlinePx, cornerRadius));
+        if (Build.VERSION.SDK_INT >= 21) {
+            container.setElevation(M3Motion.ELEVATION_FOCUSED_DP * density);
+        }
+
         ProgressBar progressBarView = new ProgressBar(
-                context, null, android.R.attr.progressBarStyleLarge);
+                context, null, android.R.attr.progressBarStyle);
         progressBarView.setIndeterminate(true);
         int primaryColor = ViewUtil.getThemeColor(
                 context, R.attr.m3Primary, R.color.m3_grey_primary);
@@ -129,13 +146,17 @@ public final class ProgressBarManager {
             progressBarView.getIndeterminateDrawable().setColorFilter(primaryColor, PorterDuff.Mode.SRC_IN);
         }
 
-        FrameLayout.LayoutParams progressBarParams = new FrameLayout.LayoutParams(
+        int spinnerSize = Math.round(48 * density);
+        FrameLayout.LayoutParams spinnerParams = new FrameLayout.LayoutParams(spinnerSize, spinnerSize, Gravity.CENTER);
+        container.addView(progressBarView, spinnerParams);
+
+        FrameLayout.LayoutParams containerParams = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT);
-        progressBarParams.gravity = position;
-        rootView.addView(progressBarView, progressBarParams);
+        containerParams.gravity = position;
+        rootView.addView(container, containerParams);
 
-        return progressBarView;
+        return container;
     }
 
     /**

@@ -49,9 +49,9 @@ public class M3ClockView extends LinearLayout {
         setClickable(false);
 
         float density = context.getResources().getDisplayMetrics().density;
-        int minHeight = Math.round(44 * density);
-        int padStart = Math.round(6 * density);
-        int padEnd = Math.round(14 * density);
+        int minHeight = Math.round(48 * density);
+        int padStart = Math.round(8 * density);
+        int padEnd = Math.round(16 * density);
         int padV = Math.round(6 * density);
         setMinimumHeight(minHeight);
         setPaddingRelative(padStart, padV, padEnd, padV);
@@ -103,12 +103,12 @@ public class M3ClockView extends LinearLayout {
         mDateView.setSingleLine(true);
         mDateView.setIncludeFontPadding(false);
         mDateView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        mDateView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        mDateView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         if (Build.VERSION.SDK_INT >= 21) {
             mDateView.setFontFeatureSettings("tnum");
         }
         LayoutParams dateLp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-        dateLp.topMargin = Math.round(1 * density);
+        dateLp.topMargin = Math.round(2 * density);
         textCol.addView(mDateView, dateLp);
 
         addView(textCol, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
@@ -124,7 +124,7 @@ public class M3ClockView extends LinearLayout {
         int onSecondaryContainer = ViewUtil.getThemeColor(ctx, R.attr.m3OnSecondaryContainer, R.color.m3_grey_on_secondary_container);
         int outlineVariant = ViewUtil.getThemeColor(ctx, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
         int onSurface = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurface, R.color.m3_on_surface);
-        int onSurfaceVariant = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurfaceVariant, R.color.m3_on_surface_variant);
+        int onSurfaceVariant = ViewUtil.getTvOnSurfaceVariantColor(ctx);
 
         float pillRadius = getResources().getDimension(R.dimen.m3_pill_corner_radius);
         int hairlinePx = getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);

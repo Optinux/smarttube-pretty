@@ -6,7 +6,7 @@
     <dimen name="card_width">208dp</dimen>
     <dimen name="card_height">117dp</dimen>
     <!-- text_badge_image_view.xml, default: 12sp -->
-    <dimen name="card_badge_text_size">11sp</dimen>
+    <dimen name="card_badge_text_size">12sp</dimen>
 
     <dimen name="shorts_card_width">124dp</dimen>
     <dimen name="shorts_card_height">212dp</dimen>
@@ -15,7 +15,7 @@
     <dimen name="tiny_card_height">28dp</dimen>
 
     <dimen name="channel_card_width">208dp</dimen>
-    <dimen name="channel_card_height">36dp</dimen>
+    <dimen name="channel_card_height">48dp</dimen>
     <dimen name="channel_card_text_width">148dp</dimen>
 
     <dimen name="settings_image_size">52dp</dimen>
@@ -26,7 +26,7 @@
 
     <dimen name="pip_title_max_width">370dp</dimen>
     <dimen name="pip_title_size">22sp</dimen>
-    <dimen name="pip_title_date_size">12sp</dimen>
+    <dimen name="pip_title_date_size">14sp</dimen>
     <dimen name="browse_global_time_size">28sp</dimen>
 
     <!-- Material 3 Expressive Shape & Spacing Tokens (10-step scale) -->
@@ -37,10 +37,18 @@
     <dimen name="m3_dialog_corner_radius">28dp</dimen>
     <dimen name="m3_hero_corner_radius">32dp</dimen>
     <!-- Baseline hero card height preserving the exact vertical bottom anchor of rows below -->
-    <dimen name="hero_spotlight_baseline_height">256dp</dimen>
+    <dimen name="hero_spotlight_baseline_height">240dp</dimen>
     <dimen name="m3_pill_corner_radius">999dp</dimen>
     <dimen name="m3_focus_stroke_width">2dp</dimen>
     <dimen name="m3_hairline_stroke_width">1dp</dimen>
+    <dimen name="tv_focus_stroke_width">3dp</dimen>
+    <dimen name="tv_safe_margin_horizontal">58dp</dimen>
+    <dimen name="tv_safe_margin_horizontal_min">48dp</dimen>
+    <dimen name="tv_safe_margin_vertical">28dp</dimen>
+    <dimen name="tv_grid_gutter">20dp</dimen>
+    <dimen name="lb_browse_padding_start">58dp</dimen>
+    <dimen name="lb_browse_padding_end">58dp</dimen>
+    <dimen name="lb_browse_padding_top">28dp</dimen>
     <dimen name="m3_badge_corner_radius">999dp</dimen>
     <dimen name="m3_badge_padding_horizontal">8dp</dimen>
     <dimen name="m3_badge_padding_vertical">3dp</dimen>
@@ -55,7 +63,7 @@
 
     <!-- Decrease Browse fragment content top padding. -->
     <!-- Old value: 167dp -->
-    <dimen name="lb_browse_rows_margin_top">126dp</dimen>
+    <dimen name="lb_browse_rows_margin_top">96dp</dimen>
 
     <!-- Increase this value to hide left strip from Browse fragment (when headers collapsed) -->
     <!-- Old value: 238dp -->
@@ -76,8 +84,8 @@
     <dimen name="lb_playback_transport_controlbar_margin_start">-4dp</dimen>
     <dimen name="lb_control_button_diameter">48dp</dimen>
     <dimen name="lb_control_button_height">48dp</dimen>
-    <dimen name="lb_control_button_secondary_diameter">44dp</dimen>
-    <dimen name="lb_control_button_secondary_height">44dp</dimen>
+    <dimen name="lb_control_button_secondary_diameter">48dp</dimen>
+    <dimen name="lb_control_button_secondary_height">48dp</dimen>
     <dimen name="lb_control_icon_width">26dp</dimen>
     <dimen name="lb_control_icon_height">26dp</dimen>
     <dimen name="player_control_button_gap">10dp</dimen>
@@ -111,13 +119,13 @@
     <integer name="lb_search_orb_scale_duration_ms">@integer/m3_motion_fast_ms</integer>
 
     <!-- Space between cards -->
-    <dimen name="grid_item_horizontal_spacing">18dp</dimen>
-    <dimen name="grid_item_vertical_spacing">18dp</dimen>
-    <dimen name="grid_horizontal_margin">25dp</dimen>
+    <dimen name="grid_item_horizontal_spacing">20dp</dimen>
+    <dimen name="grid_item_vertical_spacing">22dp</dimen>
+    <dimen name="grid_horizontal_margin">58dp</dimen>
 
     <!-- Browse headers fading scrim & spacing -->
     <dimen name="lb_browse_header_fading_length">52dp</dimen>
-    <dimen name="browse_headers_vertical_spacing">6dp</dimen>
+    <dimen name="browse_headers_vertical_spacing">8dp</dimen>
 
     <!-- Vine card widget values -->
     <dimen name="lb_basic_card_main_width">140dp</dimen>
@@ -125,8 +133,8 @@
     <dimen name="lb_basic_card_info_height">56dp</dimen>
     <dimen name="lb_basic_card_info_padding">10dp</dimen>
     <dimen name="lb_basic_card_info_text_margin">3dp</dimen>
-    <dimen name="lb_basic_card_title_text_size">15sp</dimen>
-    <dimen name="lb_basic_card_content_text_size">12sp</dimen>
+    <dimen name="lb_basic_card_title_text_size">16sp</dimen>
+    <dimen name="lb_basic_card_content_text_size">14sp</dimen>
     <dimen name="lb_basic_card_info_badge_size">16dp</dimen>
 
     <!-- Elements below aren't used in the app -->

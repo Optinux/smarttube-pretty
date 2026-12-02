@@ -6,6 +6,7 @@ import android.graphics.Color;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Outline;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
@@ -360,6 +361,30 @@ public class ViewUtil {
     }
 
     /**
+     * Resolves the high-contrast TV secondary text color (#B3BACB by default, or active dynamic palette).
+     */
+    public static int getTvOnSurfaceVariantColor(Context context) {
+        if (context == null) {
+            return Color.TRANSPARENT;
+        }
+        M3Palette palette = ThemePaletteHelper.getActivePalette(context);
+        if (palette != null && palette.overrideSurfaces) {
+            return palette.onSurfaceVariant;
+        }
+        return ContextCompat.getColor(context, R.color.tv_on_surface_variant);
+    }
+
+    /**
+     * Returns the unified TV 3dp focus outline stroke width in pixels.
+     */
+    public static int getTvFocusStrokePx(Context context) {
+        if (context == null) {
+            return 0;
+        }
+        return context.getResources().getDimensionPixelSize(R.dimen.tv_focus_stroke_width);
+    }
+
+    /**
      * Resolves a theme color attribute safely with Material You / custom accent override and fallback color resource.
      */
     public static int getThemeColor(Context context, int attrResId, int fallbackColorResId) {
@@ -455,19 +480,43 @@ public class ViewUtil {
     }
 
     /**
-     * Applies rounded outline clipping on API 21+ without breaking older APIs.
+     * Applies rounded outline clipping on API 21+, and falls back to rounded drawable backgrounds on older APIs.
      */
     public static void applyRoundedOutline(View view, float cornerRadiusPx) {
-        if (view == null || VERSION.SDK_INT < 21) {
+        if (view == null) {
             return;
         }
-        view.setOutlineProvider(new ViewOutlineProvider() {
-            @Override
-            public void getOutline(View v, Outline outline) {
-                outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), cornerRadiusPx);
-            }
-        });
-        view.setClipToOutline(true);
+        if (VERSION.SDK_INT >= 21) {
+            view.setOutlineProvider(new ViewOutlineProvider() {
+                @Override
+                public void getOutline(View v, Outline outline) {
+                    outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), cornerRadiusPx);
+                }
+            });
+            view.setClipToOutline(true);
+            return;
+        }
+
+        Drawable background = view.getBackground();
+        if (background instanceof GradientDrawable) {
+            ((GradientDrawable) background).setCornerRadius(cornerRadiusPx);
+        } else if (background instanceof ColorDrawable) {
+            int color = ((ColorDrawable) background).getColor();
+            view.setBackground(createRoundedDrawable(color, 0, 0, cornerRadiusPx));
+        }
+    }
+
+    /**
+     * Applies a rounded surface drawable on pre-API-21 platforms when outline clipping is unavailable.
+     */
+    public static void applyRoundedBackgroundFallback(
+            View view, int fillColor, int strokeColor, int strokeWidthPx, float cornerRadiusPx) {
+        if (view == null) {
+            return;
+        }
+        if (VERSION.SDK_INT < 21 || !(view.getBackground() instanceof GradientDrawable)) {
+            view.setBackground(createRoundedDrawable(fillColor, strokeColor, strokeWidthPx, cornerRadiusPx));
+        }
     }
 
     /**

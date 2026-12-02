@@ -144,12 +144,12 @@ public class M3ChipBarView extends HorizontalScrollView {
         mSecondaryContainer = ViewUtil.getThemeColor(ctx, R.attr.m3SecondaryContainer, R.color.m3_grey_secondary_container);
         mOnPrimaryContainer = ViewUtil.getThemeColor(ctx, R.attr.m3OnPrimaryContainer, R.color.m3_grey_on_primary_container);
         mOnSecondaryContainer = ViewUtil.getThemeColor(ctx, R.attr.m3OnSecondaryContainer, R.color.m3_grey_on_secondary_container);
-        mOnSurfaceVariant = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurfaceVariant, R.color.m3_on_surface_variant);
+        mOnSurfaceVariant = ViewUtil.getTvOnSurfaceVariantColor(ctx);
         mOutline = ViewUtil.getThemeColor(ctx, R.attr.m3Outline, R.color.m3_grey_outline);
         mOutlineVariant = ViewUtil.getThemeColor(ctx, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
         mPillRadiusPx = ctx.getResources().getDimension(R.dimen.m3_pill_corner_radius);
         mSelectedRadiusPx = 12f * density;
-        mFocusStrokePx = ctx.getResources().getDimensionPixelSize(R.dimen.m3_focus_stroke_width);
+        mFocusStrokePx = ctx.getResources().getDimensionPixelSize(R.dimen.tv_focus_stroke_width);
         mHairlineStrokePx = ctx.getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
     }
 
@@ -173,7 +173,7 @@ public class M3ChipBarView extends HorizontalScrollView {
             chip.setFocusable(true);
             chip.setFocusableInTouchMode(true);
             chip.setClickable(true);
-            chip.setMinimumHeight(Math.round(36 * density));
+            chip.setMinimumHeight(Math.round(44 * density));
             chip.setPaddingRelative(padH, padV, padH, padV);
 
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -197,7 +197,8 @@ public class M3ChipBarView extends HorizontalScrollView {
             TextView label = new TextView(ctx);
             label.setTag("label");
             label.setText(item.label);
-            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             label.setSingleLine(true);
             label.setEllipsize(TextUtils.TruncateAt.END);
             label.setIncludeFontPadding(false);

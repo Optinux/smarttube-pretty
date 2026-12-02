@@ -26,5 +26,5 @@
         android:textCursorDrawable="@null"
         android:backgroundTint="@color/dialog_text_color"
         tools:targetApi="21"
-        android:textColorHint="#A4ACBE" />
+        android:textColorHint="@color/dialog_text_variant_color" />
 </LinearLayout>

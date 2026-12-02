@@ -4,8 +4,9 @@
     <dimen name="exo_media_button_width">60dp</dimen>
     <dimen name="exo_media_button_margin">8dp</dimen>
     <dimen name="exo_media_button_padding">4dp</dimen>
-    <dimen name="player_main_padding">50dp</dimen>
+    <dimen name="player_main_padding">48dp</dimen>
     <dimen name="player_second_padding">25dp</dimen>
+    <dimen name="dialog_text_size">15sp</dimen>
     <dimen name="player_top_bar_text_size">20sp</dimen>
     <dimen name="player_top_bar_text_size2">14sp</dimen>
     <dimen name="player_time_bar_height">4dp</dimen>

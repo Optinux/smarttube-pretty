@@ -38,15 +38,15 @@
                     android:fontFamily="sans-serif-medium"
                     android:text="@string/accent_color"
                     android:textColor="@color/dialog_text_color"
-                    android:textSize="15sp" />
+                    android:textSize="16sp" />
 
                 <TextView
                     android:id="@+id/accent_preview_hex"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="monospace"
-                    android:textColor="#A4ACBE"
-                    android:textSize="13sp" />
+                    android:textColor="@color/dialog_text_variant_color"
+                    android:textSize="14sp" />
             </LinearLayout>
 
             <TextView
@@ -59,7 +59,7 @@
                 android:paddingEnd="12dp"
                 android:paddingBottom="6dp"
                 android:text="M3"
-                android:textSize="12sp" />
+                android:textSize="14sp" />
         </LinearLayout>
 
         <!-- Quick Swatches Grid -->
@@ -88,11 +88,11 @@
             android:layout_marginBottom="8dp">
 
             <TextView
-                android:layout_width="86dp"
+                android:layout_width="96dp"
                 android:layout_height="wrap_content"
                 android:text="@string/accent_color_hue"
                 android:textColor="@color/dialog_text_color"
-                android:textSize="13sp" />
+                android:textSize="14sp" />
 
             <SeekBar
                 android:id="@+id/accent_seek_hue"
@@ -104,11 +104,11 @@
 
             <TextView
                 android:id="@+id/accent_val_hue"
-                android:layout_width="44dp"
+                android:layout_width="52dp"
                 android:layout_height="wrap_content"
                 android:gravity="end"
-                android:textColor="#A4ACBE"
-                android:textSize="12sp" />
+                android:textColor="@color/dialog_text_variant_color"
+                android:textSize="14sp" />
         </LinearLayout>
 
         <!-- Saturation Slider -->
@@ -120,11 +120,11 @@
             android:layout_marginBottom="8dp">
 
             <TextView
-                android:layout_width="86dp"
+                android:layout_width="96dp"
                 android:layout_height="wrap_content"
                 android:text="@string/accent_color_saturation"
                 android:textColor="@color/dialog_text_color"
-                android:textSize="13sp" />
+                android:textSize="14sp" />
 
             <SeekBar
                 android:id="@+id/accent_seek_sat"
@@ -136,11 +136,11 @@
 
             <TextView
                 android:id="@+id/accent_val_sat"
-                android:layout_width="44dp"
+                android:layout_width="52dp"
                 android:layout_height="wrap_content"
                 android:gravity="end"
-                android:textColor="#A4ACBE"
-                android:textSize="12sp" />
+                android:textColor="@color/dialog_text_variant_color"
+                android:textSize="14sp" />
         </LinearLayout>
 
         <!-- Lightness Slider -->
@@ -152,11 +152,11 @@
             android:layout_marginBottom="12dp">
 
             <TextView
-                android:layout_width="86dp"
+                android:layout_width="96dp"
                 android:layout_height="wrap_content"
                 android:text="@string/accent_color_lightness"
                 android:textColor="@color/dialog_text_color"
-                android:textSize="13sp" />
+                android:textSize="14sp" />
 
             <SeekBar
                 android:id="@+id/accent_seek_light"
@@ -168,11 +168,11 @@
 
             <TextView
                 android:id="@+id/accent_val_light"
-                android:layout_width="44dp"
+                android:layout_width="52dp"
                 android:layout_height="wrap_content"
                 android:gravity="end"
-                android:textColor="#A4ACBE"
-                android:textSize="12sp" />
+                android:textColor="@color/dialog_text_variant_color"
+                android:textSize="14sp" />
         </LinearLayout>
 
         <!-- Hex Input -->
@@ -183,11 +183,11 @@
             android:orientation="horizontal">
 
             <TextView
-                android:layout_width="86dp"
+                android:layout_width="96dp"
                 android:layout_height="wrap_content"
                 android:text="@string/accent_color_hex"
                 android:textColor="@color/dialog_text_color"
-                android:textSize="13sp" />
+                android:textSize="14sp" />
 
             <EditText
                 android:id="@+id/accent_hex_input"
@@ -202,8 +202,8 @@
                 android:maxLength="9"
                 android:singleLine="true"
                 android:textColor="@color/dialog_text_color"
-                android:textColorHint="#7E879B"
-                android:textSize="14sp" />
+                android:textColorHint="@color/dialog_text_variant_color"
+                android:textSize="15sp" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>

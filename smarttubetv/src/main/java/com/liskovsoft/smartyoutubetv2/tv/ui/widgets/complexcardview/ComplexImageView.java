@@ -60,6 +60,12 @@ public class ComplexImageView extends RelativeLayout {
         mProgressBar = findViewById(R.id.clip_progress);
         mProgressContainer = findViewById(R.id.clip_info);
         mPreviewContainer = findViewById(R.id.preview_container);
+        if (mBadgeText != null) {
+            float pillRadius = getResources().getDimension(R.dimen.m3_badge_corner_radius);
+            mBadgeText.setBackground(ViewUtil.createRoundedDrawable(
+                    androidx.core.content.ContextCompat.getColor(getContext(), R.color.m3_badge_default_bg),
+                    0, 0, pillRadius));
+        }
     }
 
     /**

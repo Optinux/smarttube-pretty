@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
@@ -16,7 +17,7 @@
         android:fontFamily="sans-serif-medium"
         android:text="@string/update_downloading"
         android:textColor="@color/dialog_text_color"
-        android:textSize="15sp" />
+        android:textSize="16sp" />
 
     <ProgressBar
         android:id="@+id/update_progress_bar"
@@ -32,6 +33,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:fontFamily="sans-serif"
-        android:textColor="#A4ACBE"
-        android:textSize="13sp" />
+        android:fontFeatureSettings="tnum"
+        tools:targetApi="21"
+        android:textColor="@color/dialog_text_variant_color"
+        android:textSize="14sp" />
 </LinearLayout>

@@ -24,7 +24,7 @@
                     android:layout_alignParentBottom="true"
                     android:layoutDirection="ltr"
                     android:orientation="vertical"
-                    android:paddingTop="14dp"
+                    android:paddingTop="18dp"
                     android:background="@drawable/card_thumb_scrim"
                     tools:ignore="RtlHardcoded" >
         <TextView android:visibility="invisible"
@@ -43,6 +43,8 @@
                   android:paddingTop="@dimen/m3_badge_padding_vertical"
                   android:paddingBottom="@dimen/m3_badge_padding_vertical"
                   android:fontFamily="sans-serif-medium"
+                  android:textStyle="bold"
+                  android:letterSpacing="0.04"
                   android:fontFeatureSettings="tnum"
                   tools:targetApi="21"
                   android:textColor="@color/m3_badge_text"

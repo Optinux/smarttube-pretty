@@ -26,9 +26,9 @@ public class ShelfChipPresenter extends RowPresenter {
         wrapper.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
-        int padStart = ctx.getResources().getDimensionPixelSize(R.dimen.lb_browse_padding_start);
-        int padEnd = ctx.getResources().getDimensionPixelSize(R.dimen.lb_browse_padding_end);
-        wrapper.setPaddingRelative(padStart, Math.round(2 * density), padEnd, Math.round(10 * density));
+        int padStart = ctx.getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_horizontal);
+        int padEnd = ctx.getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_horizontal);
+        wrapper.setPaddingRelative(padStart, Math.round(6 * density), padEnd, Math.round(12 * density));
         wrapper.setClipChildren(false);
         wrapper.setClipToPadding(false);
 

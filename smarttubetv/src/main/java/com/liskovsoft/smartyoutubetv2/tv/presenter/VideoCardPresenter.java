@@ -63,18 +63,18 @@ public class VideoCardPresenter extends LongClickPresenter {
         mDefaultTextColor =
                 ViewUtil.getThemeColor(context, R.attr.m3OnSurface, R.color.card_default_text);
         mDefaultSubtitleColor =
-                ViewUtil.getThemeColor(context, R.attr.m3OnSurfaceVariant, R.color.m3_on_surface_variant);
+                ViewUtil.getTvOnSurfaceVariantColor(context);
         mSelectedTextColor =
                 ViewUtil.getThemeColor(context, R.attr.m3OnSecondaryContainer, R.color.card_selected_text_grey);
         mSelectedSubtitleColor =
-                ColorUtils.setAlphaComponent(mSelectedTextColor, 205);
+                ColorUtils.setAlphaComponent(mSelectedTextColor, 220);
         mOutlineColor =
                 ViewUtil.getThemeColor(context, R.attr.m3Outline, R.color.m3_grey_outline);
         mHairlineColor =
                 ViewUtil.getThemeColor(context, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
 
         mCornerRadius = context.getResources().getDimension(R.dimen.lb_rounded_rect_corner_radius);
-        mFocusStrokePx = context.getResources().getDimensionPixelSize(R.dimen.m3_focus_stroke_width);
+        mFocusStrokePx = ViewUtil.getTvFocusStrokePx(context);
         mHairlineStrokePx = context.getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
 
         mCardPreviewType = getCardPreviewType(context);
@@ -126,6 +126,7 @@ public class VideoCardPresenter extends LongClickPresenter {
         TextView titleText = view.findViewById(R.id.title_text);
         TextView contentText = view.findViewById(R.id.content_text);
 
+        M3Motion.applyTvFocusElevation(view, selected);
         M3Motion.applyCardFocusTransition(
                 view,
                 selected,
@@ -217,7 +218,7 @@ public class VideoCardPresenter extends LongClickPresenter {
         super.onUnbindViewHolder(viewHolder);
 
         ComplexImageCardView cardView = (ComplexImageCardView) viewHolder.view;
-        M3Motion.cancelFocusAnimations(cardView);
+        M3Motion.resetOnUnbind(cardView);
 
         // Remove references to images so that the garbage collector can free up memory.
         cardView.setBadgeImage(null);

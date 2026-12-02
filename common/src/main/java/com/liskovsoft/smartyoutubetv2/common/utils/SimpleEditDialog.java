@@ -7,6 +7,7 @@ import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.content.ContextCompat;
 import com.liskovsoft.sharedutils.helpers.KeyHelpers;
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
 import com.liskovsoft.smartyoutubetv2.common.R;
@@ -45,6 +46,15 @@ public class SimpleEditDialog {
         if (isPassword) {
             editField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         }
+        ThemePaletteHelper.M3Palette palette = ThemePaletteHelper.getActivePalette(context);
+        int textColor = palette != null && palette.overrideSurfaces
+                ? palette.onSurface
+                : ContextCompat.getColor(context, R.color.dialog_text_color);
+        int hintColor = palette != null && palette.overrideSurfaces
+                ? palette.onSurfaceVariant
+                : ContextCompat.getColor(context, R.color.dialog_text_variant_color);
+        editField.setTextColor(textColor);
+        editField.setHintTextColor(hintColor);
         KeyHelpers.fixShowKeyboard(editField);
 
         editField.setText(defaultValue);

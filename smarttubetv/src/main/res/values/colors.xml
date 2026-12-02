@@ -77,6 +77,7 @@
     <color name="m3_on_surface">#ECEDF2</color>
     <color name="m3_on_surface_variant">#A4ACBE</color>
     <color name="m3_on_surface_muted">#7E879B</color>
+    <color name="tv_on_surface_variant">#B3BACB</color>
     <color name="m3_oled_surface">#000000</color>
     <color name="m3_error">#FFB4AB</color>
     <color name="m3_on_error">#690005</color>
@@ -93,6 +94,16 @@
     <color name="m3_scrim_mid">#A60B0D12</color>
     <color name="m3_scrim_bottom">#F00B0D12</color>
     <color name="m3_scrim_suggestions">#DB0B0D12</color>
+
+    <!-- Dither-friendly multi-stop TV scrim tokens -->
+    <color name="tv_scrim_transparent">#000B0D12</color>
+    <color name="tv_scrim_soft">#4D0B0D12</color>
+    <color name="tv_scrim_mid">#8C0B0D12</color>
+    <color name="tv_scrim_strong">#D90B0D12</color>
+    <color name="tv_scrim_bottom">#EB0B0D12</color>
+    <color name="tv_drawer_scrim_start">#EB090B0F</color>
+    <color name="tv_drawer_scrim_mid">#B3090B0F</color>
+    <color name="tv_drawer_scrim_end">#4D090B0F</color>
 
     <color name="m3_seekbar_track">#4DFFFFFF</color>
     <color name="m3_seekbar_buffer">#80CFD8DC</color>

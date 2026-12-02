@@ -103,6 +103,13 @@ public class ComplexImageCardView extends ImageCardView {
     }
 
     @Override
+    protected void onDetachedFromWindow() {
+        enableTitleAnimation(false);
+        enableContentAnimation(false);
+        super.onDetachedFromWindow();
+    }
+
+    @Override
     public boolean performClick() {
         mComplexImageView.stopPlayback(true);
 

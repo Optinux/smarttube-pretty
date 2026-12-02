@@ -42,7 +42,7 @@
 
     <style name="TextAppearance.M3.RowHeader" parent="TextAppearance.Leanback.Row.Header">
         <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="android:textSize">20sp</item>
+        <item name="android:textSize">22sp</item>
         <item name="android:textColor">?attr/m3OnSurface</item>
         <item name="android:letterSpacing" tools:targetApi="21">0.0</item>
     </style>
@@ -53,7 +53,7 @@
 
     <style name="TextAppearance.M3.Header" parent="TextAppearance.Leanback.Header">
         <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="android:textSize">15sp</item>
+        <item name="android:textSize">16sp</item>
         <item name="android:textColor">?attr/m3OnSurface</item>
     </style>
 
@@ -63,20 +63,20 @@
 
     <style name="TextAppearance.M3.CardTitle" parent="TextAppearance.Leanback.ImageCardView.Title">
         <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="android:textSize">15sp</item>
+        <item name="android:textSize">16sp</item>
         <item name="android:textColor">?attr/m3OnSurface</item>
-        <item name="android:lineSpacingMultiplier">1.12</item>
+        <item name="android:lineSpacingMultiplier">1.15</item>
     </style>
 
     <style name="TextAppearance.M3.CardContent" parent="TextAppearance.Leanback.ImageCardView.Content">
         <item name="android:fontFamily">sans-serif</item>
-        <item name="android:textSize">12sp</item>
-        <item name="android:textColor">?attr/m3OnSurfaceVariant</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/tv_on_surface_variant</item>
     </style>
 
     <style name="Widget.M3.ImageCardView.TitleStyle" parent="Widget.Leanback.ImageCardView.TitleStyle">
         <item name="android:textAppearance">@style/TextAppearance.M3.CardTitle</item>
-        <item name="android:layout_marginBottom">3dp</item>
+        <item name="android:layout_marginBottom">4dp</item>
     </style>
 
     <style name="Widget.M3.ImageCardView.ContentStyle" parent="Widget.Leanback.ImageCardView.ContentStyle">
@@ -124,9 +124,10 @@
     <!-- Header spacing in BrowseView -->
     <style name="BrowseHeaderStyle" parent="Widget.Leanback.Headers.VerticalGridView">
         <item name="android:verticalSpacing">@dimen/browse_headers_vertical_spacing</item>
-        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingStart">16dp</item>
         <item name="android:paddingEnd">16dp</item>
         <item name="android:clipToPadding">false</item>
+        <item name="android:clipChildren">false</item>
     </style>
 
     <!-- ============================================================ -->
@@ -177,7 +178,6 @@
         <item name="android:windowAnimationStyle">@null</item>
         <item name="android:windowFullscreen">true</item>
         <item tools:targetApi="19" name="android:windowTranslucentNavigation">true</item>
-        <item tools:targetApi="18" name="android:windowOverscan">true</item>
         <item name="android:windowContentOverlay">@null</item>
     </style>
 
@@ -231,7 +231,6 @@
         <item name="android:windowAnimationStyle">@null</item>
         <item name="android:windowFullscreen">true</item>
         <item tools:targetApi="19" name="android:windowTranslucentNavigation">true</item>
-        <item tools:targetApi="18" name="android:windowOverscan">true</item>
         <item name="android:windowContentOverlay">@null</item>
     </style>
 
