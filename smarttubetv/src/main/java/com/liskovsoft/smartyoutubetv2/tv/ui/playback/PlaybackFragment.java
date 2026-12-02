@@ -1615,6 +1615,11 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
         return false;
     }
 
+    @Override
+    public boolean isEmbedMuted() {
+        return false;
+    }
+
     /**
      * PIP mode fix
      */
