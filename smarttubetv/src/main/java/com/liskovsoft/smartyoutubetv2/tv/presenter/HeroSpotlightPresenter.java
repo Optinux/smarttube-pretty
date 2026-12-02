@@ -57,6 +57,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.utils.ClickbaitRemover;
 import com.liskovsoft.smartyoutubetv2.tv.R;
+import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.m3e.M3ClockView;
 import com.liskovsoft.smartyoutubetv2.tv.util.M3Motion;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
@@ -87,6 +88,8 @@ public class HeroSpotlightPresenter extends RowPresenter {
     private static final int BOTTOM_SCRIM_MID_ALPHA = 104;
 
     private static final float MIN_CARD_HEIGHT_DP = 160f;
+    private static final float HERO_TOP_BAR_GAP_DP = 12f;
+    private static final int MAX_GEOMETRY_RETRIES = 45;
 
     private WeakReference<HeroViewHolder> mActiveHolder = new WeakReference<>(null);
     private boolean mIsHostResumed = true;
@@ -315,7 +318,9 @@ public class HeroSpotlightPresenter extends RowPresenter {
         private boolean mScrollListenerAttached;
         private boolean mSwipedHorizontal;
         private boolean mGeometryUpdatePosted;
+        private boolean mGeometryMeasured;
         private boolean mMediaWidthUpdatePosted;
+        private int mGeometryRetryCount;
         private float mTouchDownX;
         private float mTouchDownY;
 
@@ -329,7 +334,6 @@ public class HeroSpotlightPresenter extends RowPresenter {
         private float mFocusedScale = 1f;
 
         private int mBrowsePaddingStartPx;
-        private int mBrowsePaddingTopPx;
         private int mBrowseRowsMarginTopPx;
         private int mBaselineCardHeightPx;
         private int mHorizontalInsetPx;
@@ -405,6 +409,9 @@ public class HeroSpotlightPresenter extends RowPresenter {
             mCard.setOnFocusChangeListener((v, hasFocus) -> {
                 v.setSelected(hasFocus);
                 applyCardFocusHighlight(hasFocus);
+                if (hasFocus && !mGeometryMeasured) {
+                    scheduleGeometryUpdate();
+                }
                 if (hasFocus && mRow != null && mRow.getListener() != null && mRow.getCurrentVideo() != null) {
                     mRow.getListener().onVideoHighlighted(mRow.getCurrentVideo());
                 }
@@ -516,6 +523,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
                     mCard.removeCallbacks(mGeometryUpdateRunnable);
                     mMediaContainer.removeCallbacks(mMediaWidthRunnable);
                     mGeometryUpdatePosted = false;
+                    mGeometryRetryCount = 0;
                     mMediaWidthUpdatePosted = false;
                     M3Motion.cancelFocusAnimations(mCard);
                     mPreviewController.setHeroVisible(false);
@@ -539,8 +547,6 @@ public class HeroSpotlightPresenter extends RowPresenter {
 
             mBrowsePaddingStartPx = resolveThemeDimensionPixelSize(
                     ctx, R.attr.browsePaddingStart, R.dimen.lb_browse_padding_start);
-            mBrowsePaddingTopPx = resolveThemeDimensionPixelSize(
-                    ctx, R.attr.browsePaddingTop, R.dimen.lb_browse_padding_top);
             mBrowseRowsMarginTopPx = resolveThemeDimensionPixelSize(
                     ctx, R.attr.browseRowsMarginTop, R.dimen.lb_browse_rows_margin_top);
             mBaselineCardHeightPx = ctx.getResources().getDimensionPixelSize(R.dimen.hero_spotlight_baseline_height);
@@ -588,11 +594,23 @@ public class HeroSpotlightPresenter extends RowPresenter {
         }
 
         private void scheduleGeometryUpdate() {
+            mGeometryRetryCount = 0;
             if (!ViewCompat.isAttachedToWindow(mCard) || mGeometryUpdatePosted) {
                 return;
             }
             mGeometryUpdatePosted = true;
             mCard.post(mGeometryUpdateRunnable);
+        }
+
+        private boolean scheduleGeometryRetry() {
+            if (!ViewCompat.isAttachedToWindow(mCard) || mGeometryUpdatePosted
+                    || mGeometryRetryCount >= MAX_GEOMETRY_RETRIES) {
+                return false;
+            }
+            mGeometryRetryCount++;
+            mGeometryUpdatePosted = true;
+            mCard.postOnAnimation(mGeometryUpdateRunnable);
+            return true;
         }
 
         private void detachTitleBarObserver() {
@@ -604,16 +622,22 @@ public class HeroSpotlightPresenter extends RowPresenter {
         }
 
         private void updateDynamicHeroGeometry() {
-            if (!ViewCompat.isAttachedToWindow(mCard) || mWrapper.getWidth() <= 0) {
+            if (!ViewCompat.isAttachedToWindow(mCard)) {
+                return;
+            }
+            if (mWrapper.getWidth() <= 0) {
+                scheduleGeometryRetry();
                 return;
             }
 
             ViewParent gridParent = mWrapper.getParent();
             if (!(gridParent instanceof View) || ((View) gridParent).getHeight() <= 0) {
+                scheduleGeometryRetry();
                 return;
             }
             View gridView = (View) gridParent;
             if (Math.abs(gridView.getScaleY() - 1f) >= 0.01f) {
+                scheduleGeometryRetry();
                 return;
             }
 
@@ -651,7 +675,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
                 mObservedTitleBar = new WeakReference<>(titleBar);
             }
 
-            // Skip measurement while BrowseSupportFragment hides/translates/fades the title bar
+            // Retry until BrowseSupportFragment finishes showing/translating/fading the title bar
             if (titleBar == null
                     || !ViewCompat.isLaidOut(titleBar)
                     || titleBar.getVisibility() != View.VISIBLE
@@ -659,28 +683,35 @@ public class HeroSpotlightPresenter extends RowPresenter {
                     || titleBar.getAlpha() < 0.99f
                     || Math.abs(titleBar.getTranslationY()) >= 1f
                     || Math.abs(titleBar.getScaleY() - 1f) >= 0.01f) {
+                scheduleGeometryRetry();
                 return;
             }
 
             int lowestElementBottom = findLowestVisibleElementBottomInWindow(titleBar, mTempLoc);
             if (lowestElementBottom <= 0) {
+                if (scheduleGeometryRetry()) {
+                    return;
+                }
                 titleBar.getLocationInWindow(mTempLoc);
                 lowestElementBottom = mTempLoc[1] + titleBar.getPaddingTop();
             }
+            mGeometryMeasured = true;
+            mGeometryRetryCount = 0;
             int topBarBottomInWindow = Math.max(lowestElementBottom, safeInsets.top + titleBar.getPaddingTop());
 
             gridView.getLocationInWindow(mTempLoc);
             int gridTopInWindow = mTempLoc[1];
 
             float density = mCard.getResources().getDisplayMetrics().density;
+            int topClearancePx = Math.round(HERO_TOP_BAR_GAP_DP * density);
             int minCardHeightPx = Math.round(MIN_CARD_HEIGHT_DP * density);
             int maxCardHeightPx = Math.min(
-                    Math.max(minCardHeightPx, gridView.getHeight() - mBrowsePaddingTopPx),
+                    Math.max(minCardHeightPx, gridView.getHeight() - topClearancePx),
                     mBaselineCardHeightPx + Math.round(112f * density));
 
-            // Top sits cleanly below top bar's lowest element by ?attr/browsePaddingTop;
+            // Top sits cleanly below top bar's lowest element with compact clearance;
             // bottom remains strictly anchored so rows below never move.
-            int desiredCardTopInGrid = (topBarBottomInWindow + mBrowsePaddingTopPx) - gridTopInWindow;
+            int desiredCardTopInGrid = (topBarBottomInWindow + topClearancePx) - gridTopInWindow;
             int fixedCardBottomInGrid = mBrowseRowsMarginTopPx + mBaselineCardHeightPx;
             int targetCardHeight = Math.min(
                     maxCardHeightPx,
@@ -738,7 +769,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
                     || root.getWidth() <= 0 || root.getHeight() <= 0) {
                 return 0;
             }
-            if (root instanceof ViewGroup) {
+            if (root instanceof ViewGroup && !(root instanceof M3ClockView)) {
                 ViewGroup vg = (ViewGroup) root;
                 int maxBottom = 0;
                 for (int i = 0; i < vg.getChildCount(); i++) {
@@ -756,7 +787,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
                 return 0;
             }
             root.getLocationInWindow(loc);
-            return loc[1] + root.getHeight();
+            return loc[1] + Math.round(root.getHeight() * root.getScaleY());
         }
 
         private void updateFocusScaleForWidth(int cardWidth) {
@@ -947,6 +978,8 @@ public class HeroSpotlightPresenter extends RowPresenter {
             mCard.removeCallbacks(mGeometryUpdateRunnable);
             mMediaContainer.removeCallbacks(mMediaWidthRunnable);
             mGeometryUpdatePosted = false;
+            mGeometryMeasured = false;
+            mGeometryRetryCount = 0;
             mMediaWidthUpdatePosted = false;
             cancelToneAnimation();
             M3Motion.cancelFocusAnimations(mCard);
@@ -972,6 +1005,8 @@ public class HeroSpotlightPresenter extends RowPresenter {
             mCard.removeCallbacks(mGeometryUpdateRunnable);
             mMediaContainer.removeCallbacks(mMediaWidthRunnable);
             mGeometryUpdatePosted = false;
+            mGeometryMeasured = false;
+            mGeometryRetryCount = 0;
             mMediaWidthUpdatePosted = false;
             ViewCompat.setOnApplyWindowInsetsListener(mWrapper, null);
             cancelToneAnimation();
@@ -1000,7 +1035,11 @@ public class HeroSpotlightPresenter extends RowPresenter {
         }
 
         void updateViewportVisibility() {
-            mPreviewController.setHeroVisible(isHeroVisibleInViewport());
+            boolean visible = isHeroVisibleInViewport();
+            if (visible && !mGeometryMeasured) {
+                scheduleGeometryUpdate();
+            }
+            mPreviewController.setHeroVisible(visible);
         }
 
         private boolean isHeroVisibleInViewport() {

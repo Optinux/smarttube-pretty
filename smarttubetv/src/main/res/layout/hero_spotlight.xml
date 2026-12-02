@@ -13,7 +13,7 @@
     android:paddingBottom="12dp">
 
     <!-- Leanback RowsSupportFragment aligns row_content to ?attr/browseRowsMarginTop (126dp).
-         HeroSpotlightPresenter measures the top bar's lowest visible element + insets + ?attr/browsePaddingTop
+         HeroSpotlightPresenter measures the top bar's lowest visible element + insets + 12dp clearance
          and sizes hero_spotlight_card + row_content/card topMargin dynamically so its bottom edge
          and all shelves below stay at the exact same y-position. -->
     <View
