@@ -348,7 +348,14 @@ public class HeroSpotlightPresenter extends RowPresenter {
         private final ViewTreeObserver.OnScrollChangedListener mScrollChangedListener =
                 this::updateViewportVisibility;
 
-        private final View.OnLayoutChangeListener mGeometryLayoutListener =
+        private final View.OnLayoutChangeListener mWrapperLayoutListener =
+                (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                    if ((right - left) != (oldRight - oldLeft)) {
+                        scheduleGeometryUpdate();
+                    }
+                };
+
+        private final View.OnLayoutChangeListener mTitleBarLayoutListener =
                 (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
                     if ((right - left) != (oldRight - oldLeft)
                             || (bottom - top) != (oldBottom - oldTop)
@@ -501,7 +508,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
                 updateViewportVisibility();
             });
 
-            mWrapper.addOnLayoutChangeListener(mGeometryLayoutListener);
+            mWrapper.addOnLayoutChangeListener(mWrapperLayoutListener);
 
             ViewCompat.setOnApplyWindowInsetsListener(mWrapper, (v, insets) -> {
                 scheduleGeometryUpdate();
@@ -616,7 +623,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
         private void detachTitleBarObserver() {
             View oldTitle = mObservedTitleBar.get();
             if (oldTitle != null) {
-                oldTitle.removeOnLayoutChangeListener(mGeometryLayoutListener);
+                oldTitle.removeOnLayoutChangeListener(mTitleBarLayoutListener);
             }
             mObservedTitleBar.clear();
         }
@@ -636,7 +643,10 @@ public class HeroSpotlightPresenter extends RowPresenter {
                 return;
             }
             View gridView = (View) gridParent;
-            if (Math.abs(gridView.getScaleY() - 1f) >= 0.01f) {
+            if (!ViewCompat.isLaidOut(gridView)
+                    || gridView.getAlpha() < 0.99f
+                    || Math.abs(gridView.getTranslationY()) >= 1f
+                    || Math.abs(gridView.getScaleY() - 1f) >= 0.01f) {
                 scheduleGeometryRetry();
                 return;
             }
@@ -671,7 +681,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
 
             if (titleBar != null && mObservedTitleBar.get() != titleBar) {
                 detachTitleBarObserver();
-                titleBar.addOnLayoutChangeListener(mGeometryLayoutListener);
+                titleBar.addOnLayoutChangeListener(mTitleBarLayoutListener);
                 mObservedTitleBar = new WeakReference<>(titleBar);
             }
 
@@ -689,15 +699,19 @@ public class HeroSpotlightPresenter extends RowPresenter {
 
             int lowestElementBottom = findLowestVisibleElementBottomInWindow(titleBar, mTempLoc);
             if (lowestElementBottom <= 0) {
-                if (scheduleGeometryRetry()) {
-                    return;
-                }
-                titleBar.getLocationInWindow(mTempLoc);
-                lowestElementBottom = mTempLoc[1] + titleBar.getPaddingTop();
+                scheduleGeometryRetry();
+                return;
             }
             mGeometryMeasured = true;
             mGeometryRetryCount = 0;
-            int topBarBottomInWindow = Math.max(lowestElementBottom, safeInsets.top + titleBar.getPaddingTop());
+
+            titleBar.getLocationInWindow(mTempLoc);
+            int titleBarTopInWindow = mTempLoc[1];
+            int titleBarContentBottom = titleBarTopInWindow
+                    + Math.max(titleBar.getPaddingTop(), titleBar.getHeight() - titleBar.getPaddingBottom());
+            int topBarBottomInWindow = Math.max(
+                    Math.max(lowestElementBottom, titleBarContentBottom),
+                    safeInsets.top + titleBar.getPaddingTop());
 
             gridView.getLocationInWindow(mTempLoc);
             int gridTopInWindow = mTempLoc[1];
@@ -711,7 +725,9 @@ public class HeroSpotlightPresenter extends RowPresenter {
 
             // Top sits cleanly below top bar's lowest element with compact clearance;
             // bottom remains strictly anchored so rows below never move.
-            int desiredCardTopInGrid = (topBarBottomInWindow + topClearancePx) - gridTopInWindow;
+            int desiredCardTopInGrid = Math.max(
+                    (topBarBottomInWindow + topClearancePx) - gridTopInWindow,
+                    (topBarBottomInWindow - titleBarTopInWindow) + topClearancePx);
             int fixedCardBottomInGrid = mBrowseRowsMarginTopPx + mBaselineCardHeightPx;
             int targetCardHeight = Math.min(
                     maxCardHeightPx,
