@@ -2,6 +2,7 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.browse.video;
 
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
@@ -79,7 +80,11 @@ public class MultiVideoGridFragment extends MultiGridFragment implements VideoSe
     public void onViewCreated(View view, Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        removePadding();
+        if (ViewUtil.isTvRedesignEnabled(getContext())) {
+            applySafeAreaLayout();
+        } else {
+            removePadding();
+        }
         if (savedInstanceState == null) {
             M3Motion.animateEnter(view, 12f * getResources().getDisplayMetrics().density, 0f);
         }
@@ -172,6 +177,60 @@ public class MultiVideoGridFragment extends MultiGridFragment implements VideoSe
         if (browseGrid != null) {
             // Don't remove padding at all. This could cause weird card zooming.
             browseGrid.setPadding(browseGrid.getPaddingLeft() / 3, browseGrid.getPaddingTop(), browseGrid.getPaddingRight(), browseGrid.getPaddingBottom());
+        }
+    }
+
+    /**
+     * Enforces overscan-safe outer margins, 20dp gutters, and unclipped focus bounds on both grids.
+     */
+    private void applySafeAreaLayout() {
+        int safeH = getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_horizontal);
+        int safeV = getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_vertical);
+        int gutter = getResources().getDimensionPixelSize(R.dimen.tv_grid_gutter);
+        int halfGutter = gutter / 2;
+
+        VerticalGridView grid1 = getBrowseGrid1();
+        if (grid1 != null) {
+            grid1.setHorizontalSpacing(gutter);
+            grid1.setVerticalSpacing(Math.max(grid1.getVerticalSpacing(), gutter));
+            grid1.setPaddingRelative(
+                    Math.max(grid1.getPaddingStart(), safeH),
+                    Math.max(grid1.getPaddingTop(), safeV),
+                    halfGutter,
+                    Math.max(grid1.getPaddingBottom(), safeV));
+            grid1.setClipToPadding(false);
+            grid1.setClipChildren(false);
+        }
+
+        VerticalGridView grid2 = getBrowseGrid2();
+        if (grid2 != null) {
+            grid2.setHorizontalSpacing(gutter);
+            grid2.setVerticalSpacing(Math.max(grid2.getVerticalSpacing(), gutter));
+            grid2.setPaddingRelative(
+                    halfGutter,
+                    Math.max(grid2.getPaddingTop(), safeV),
+                    Math.max(grid2.getPaddingEnd(), safeH),
+                    Math.max(grid2.getPaddingBottom(), safeV));
+            grid2.setClipToPadding(false);
+            grid2.setClipChildren(false);
+        }
+
+        View root = getView();
+        if (root instanceof ViewGroup) {
+            ((ViewGroup) root).setClipChildren(false);
+            ((ViewGroup) root).setClipToPadding(false);
+        }
+        if (root != null) {
+            View dock = root.findViewById(R.id.browse_grid_dock);
+            if (dock instanceof ViewGroup) {
+                ((ViewGroup) dock).setClipChildren(false);
+                ((ViewGroup) dock).setClipToPadding(false);
+            }
+            View frame = root.findViewById(R.id.grid_frame);
+            if (frame instanceof ViewGroup) {
+                ((ViewGroup) frame).setClipChildren(false);
+                ((ViewGroup) frame).setClipToPadding(false);
+            }
         }
     }
 
@@ -335,6 +394,10 @@ public class MultiVideoGridFragment extends MultiGridFragment implements VideoSe
     private void clear2() {
         if (mGridAdapter2 != null) {
             mGridAdapter2.clear();
+            if (ViewUtil.isTvRedesignEnabled(getContext())) {
+                mSelectedItemIndex2 = -1;
+                setSelectedPosition2(0);
+            }
         }
     }
 

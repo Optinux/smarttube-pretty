@@ -5,13 +5,22 @@ import android.app.FragmentTransaction;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.os.Build.VERSION;
 import android.os.Bundle;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CompoundButton;
+import android.widget.FrameLayout;
+import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
+import androidx.core.view.MarginLayoutParamsCompat;
+import androidx.core.view.ViewCompat;
 import androidx.core.widget.CompoundButtonCompat;
 import androidx.leanback.preference.LeanbackPreferenceFragment;
 import androidx.leanback.preference.LeanbackSettingsFragment;
@@ -316,26 +325,188 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
 
     /**
      * Applies Material 3 Expressive Side-Sheet surface colors, rounded container outline,
-     * list padding/spacing, and rounded pill focus selectors when not in transparent mode.
+     * overscan-safe margins, list padding/spacing, typography, and 3dp focus selectors
+     * when not in transparent mode.
      */
     public static void applyM3SideSheetStyling(Context context, @Nullable View parentRootView, @Nullable View fragmentView) {
         if (context == null || fragmentView == null) {
             return;
         }
+        if (!ViewUtil.isTvRedesignEnabled(context)) {
+            applyLegacyM3SideSheetStyling(context, parentRootView, fragmentView);
+            return;
+        }
 
+        int surfaceHigh = ViewUtil.getThemeColor(
+                context, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
+        int surfaceContainer = ViewUtil.getThemeColor(
+                context, R.attr.m3SurfaceContainer, R.color.m3_grey_surface_container);
+        int outlineVariant = ViewUtil.getThemeColor(
+                context, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
+        int onSurface = ViewUtil.getThemeColor(
+                context, R.attr.m3OnSurface, R.color.m3_on_surface);
+        int onSecondaryContainer = ViewUtil.getThemeColor(
+                context, R.attr.m3OnSecondaryContainer, R.color.m3_grey_on_secondary_container);
+        int tvOnSurfaceVariant = ViewUtil.getTvOnSurfaceVariantColor(context);
+        int primaryColor = ViewUtil.getThemeColor(
+                context, R.attr.m3Primary, R.color.m3_grey_primary);
+        float density = context.getResources().getDisplayMetrics().density;
+        float sheetRadiusPx = context.getResources().getDimension(R.dimen.m3_dialog_corner_radius);
+        int hairlinePx = Math.max(1, context.getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width));
+
+        if (parentRootView != null) {
+            int backdropColor = ContextCompat.getColor(context, R.color.m3_dialog_backdrop);
+            parentRootView.setBackgroundColor(backdropColor);
+            View mainContainer = parentRootView.findViewById(R.id.settings_preference_fragment_container);
+            if (mainContainer != null) {
+                applySideSheetSafeMargins(context, mainContainer);
+                mainContainer.setBackground(
+                        ViewUtil.createRoundedDrawable(surfaceHigh, outlineVariant, hairlinePx, sheetRadiusPx));
+                ViewUtil.applyRoundedOutline(mainContainer, sheetRadiusPx);
+                ViewCompat.setElevation(
+                        mainContainer, context.getResources().getDimension(R.dimen.lb_preference_decor_elevation));
+                if (VERSION.SDK_INT >= 23 && mainContainer instanceof FrameLayout) {
+                    mainContainer.setForeground(ViewUtil.createRoundedDrawable(
+                            Color.TRANSPARENT, outlineVariant, hairlinePx, sheetRadiusPx));
+                }
+            }
+        }
+
+        View mainFrame = fragmentView.findViewById(R.id.main_frame);
+        if (mainFrame != null) {
+            if (VERSION.SDK_INT >= 23) {
+                mainFrame.setBackgroundColor(surfaceHigh);
+            } else {
+                mainFrame.setBackground(
+                        ViewUtil.createRoundedDrawable(surfaceHigh, outlineVariant, hairlinePx, sheetRadiusPx));
+            }
+        }
+
+        View titleContainer = fragmentView.findViewById(R.id.decor_title_container);
+        if (titleContainer != null) {
+            titleContainer.setBackgroundColor(Color.TRANSPARENT);
+            TextView titleView = titleContainer.findViewById(R.id.decor_title);
+            if (titleView != null) {
+                titleView.setTextColor(onSurface);
+            }
+            if (titleContainer instanceof ViewGroup) {
+                ViewGroup titleGroup = (ViewGroup) titleContainer;
+                for (int i = 0; i < titleGroup.getChildCount(); i++) {
+                    View child = titleGroup.getChildAt(i);
+                    if (child.getId() != R.id.decor_title && child.getLayoutParams() != null && child.getLayoutParams().height <= 4) {
+                        child.setBackgroundColor(outlineVariant);
+                    }
+                }
+            }
+        }
+
+        TextView messageView = fragmentView.findViewById(android.R.id.message);
+        if (messageView != null) {
+            messageView.setTextColor(onSurface);
+            messageView.setLinkTextColor(primaryColor);
+            messageView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        }
+
+        ColorStateList buttonTint = new ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
+                new int[]{primaryColor, tvOnSurfaceVariant});
+
+        View listView = fragmentView.findViewById(android.R.id.list);
+        if (!(listView instanceof VerticalGridView)) {
+            listView = fragmentView.findViewById(R.id.list);
+        }
+        if (listView instanceof VerticalGridView) {
+            VerticalGridView gridView = (VerticalGridView) listView;
+            int padH = Math.round(14 * density);
+            int padTop = Math.round(12 * density);
+            int padBottom = Math.round(16 * density);
+            gridView.setPaddingRelative(padH, padTop, padH, padBottom);
+            gridView.setClipToPadding(true);
+            gridView.setClipChildren(false);
+            gridView.setVerticalSpacing(Math.round(6 * density));
+
+            float outerItemRadius = context.getResources().getDimension(R.dimen.m3_card_small_corner_radius);
+            float innerItemRadius = context.getResources().getDimension(R.dimen.m3_segment_inner_corner_radius);
+            int strokeWidthPx = ViewUtil.getTvFocusStrokePx(context);
+            int restingFill = surfaceContainer;
+            int focusedFill = ViewUtil.getThemeColor(
+                    context, R.attr.m3SecondaryContainer, R.color.m3_grey_secondary_container);
+            int focusedStroke = ViewUtil.getThemeColor(
+                    context, R.attr.m3Outline, R.color.m3_grey_outline);
+
+            gridView.setOnChildLaidOutListener((parent, child, position, id) -> {
+                if (child != null) {
+                    androidx.recyclerview.widget.RecyclerView.Adapter<?> adapter = gridView.getAdapter();
+                    int count = adapter != null ? adapter.getItemCount() : 0;
+                    boolean isFirst = position == 0;
+                    boolean isLast = count > 0 && position == count - 1;
+                    float[] radii = M3Motion.buildSegmentedRadii(outerItemRadius, innerItemRadius, isFirst, isLast);
+
+                    boolean initiallyFocused = child.hasFocus();
+                    M3Motion.cancelFocusAnimations(child);
+                    M3Motion.applyCardFocusTransition(
+                            child,
+                            initiallyFocused,
+                            initiallyFocused ? restingFill : focusedFill,
+                            initiallyFocused ? focusedFill : restingFill,
+                            initiallyFocused ? Color.TRANSPARENT : focusedStroke,
+                            initiallyFocused ? focusedStroke : Color.TRANSPARENT,
+                            initiallyFocused ? 0 : strokeWidthPx,
+                            initiallyFocused ? strokeWidthPx : 0,
+                            outerItemRadius,
+                            radii,
+                            null);
+                    styleSideSheetRowTypography(
+                            child,
+                            initiallyFocused ? onSecondaryContainer : onSurface,
+                            tvOnSurfaceVariant);
+                    if (child.getTag(R.id.m3_focus_listener_attached) == null) {
+                        // Store original listener once so recycled rows do not wrap listeners repeatedly
+                        final View.OnFocusChangeListener prevListener = child.getOnFocusChangeListener();
+                        child.setTag(R.id.m3_focus_listener_attached, Boolean.TRUE);
+                        child.setOnFocusChangeListener((v, hasFocus) -> {
+                            if (prevListener != null) {
+                                prevListener.onFocusChange(v, hasFocus);
+                            }
+                            M3Motion.applyCardFocusTransition(
+                                    v,
+                                    hasFocus,
+                                    hasFocus ? restingFill : focusedFill,
+                                    hasFocus ? focusedFill : restingFill,
+                                    hasFocus ? Color.TRANSPARENT : focusedStroke,
+                                    hasFocus ? focusedStroke : Color.TRANSPARENT,
+                                    hasFocus ? 0 : strokeWidthPx,
+                                    hasFocus ? strokeWidthPx : 0,
+                                    outerItemRadius,
+                                    null,
+                                    null);
+                            styleSideSheetRowTypography(
+                                    v,
+                                    hasFocus ? onSecondaryContainer : onSurface,
+                                    tvOnSurfaceVariant);
+                            M3Motion.animateFocusScale(v, hasFocus, M3Motion.FOCUS_SCALE_SUBTLE);
+                        });
+                    }
+                    tintCompoundButtons(child, buttonTint);
+                }
+            });
+        }
+    }
+
+    private static void applyLegacyM3SideSheetStyling(Context context, @Nullable View parentRootView, @NonNull View fragmentView) {
         int outlineVariant = ViewUtil.getThemeColor(
                 context, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
         float density = context.getResources().getDisplayMetrics().density;
 
         if (parentRootView != null) {
-            int backdropColor = androidx.core.content.ContextCompat.getColor(context, R.color.m3_dialog_backdrop);
+            int backdropColor = ContextCompat.getColor(context, R.color.m3_dialog_backdrop);
             parentRootView.setBackgroundColor(
                     androidx.core.graphics.ColorUtils.setAlphaComponent(backdropColor, 145));
             View mainContainer = parentRootView.findViewById(R.id.settings_preference_fragment_container);
             if (mainContainer != null) {
                 float sheetRadiusPx = context.getResources().getDimension(R.dimen.m3_dialog_corner_radius);
                 ViewUtil.applyRoundedOutline(mainContainer, sheetRadiusPx);
-                if (android.os.Build.VERSION.SDK_INT >= 23 && mainContainer instanceof android.widget.FrameLayout) {
+                if (VERSION.SDK_INT >= 23 && mainContainer instanceof FrameLayout) {
                     int borderPx = Math.max(1, Math.round(1f * density));
                     mainContainer.setForeground(ViewUtil.createRoundedDrawable(
                             Color.TRANSPARENT,
@@ -446,6 +617,50 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
                     tintCompoundButtons(child, buttonTint);
                 }
             });
+        }
+    }
+
+    private static void applySideSheetSafeMargins(Context context, View mainContainer) {
+        ViewGroup.LayoutParams rawParams = mainContainer.getLayoutParams();
+        if (!(rawParams instanceof ViewGroup.MarginLayoutParams)) {
+            return;
+        }
+        ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) rawParams;
+        int safeHorizontal = context.getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_horizontal_min);
+        int safeVertical = context.getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_vertical);
+
+        boolean isLeftAnchored = false;
+        if (lp instanceof FrameLayout.LayoutParams) {
+            int horizontalGravity = ((FrameLayout.LayoutParams) lp).gravity & Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK;
+            isLeftAnchored = horizontalGravity == Gravity.START || horizontalGravity == Gravity.LEFT;
+        }
+
+        int targetStart = isLeftAnchored ? safeHorizontal : 0;
+        int targetEnd = isLeftAnchored ? 0 : safeHorizontal;
+        if (lp.topMargin != safeVertical
+                || lp.bottomMargin != safeVertical
+                || MarginLayoutParamsCompat.getMarginStart(lp) != targetStart
+                || MarginLayoutParamsCompat.getMarginEnd(lp) != targetEnd) {
+            lp.topMargin = safeVertical;
+            lp.bottomMargin = safeVertical;
+            MarginLayoutParamsCompat.setMarginStart(lp, targetStart);
+            MarginLayoutParamsCompat.setMarginEnd(lp, targetEnd);
+            mainContainer.setLayoutParams(lp);
+        }
+    }
+
+    private static void styleSideSheetRowTypography(View row, int titleColor, int summaryColor) {
+        TextView titleView = row.findViewById(android.R.id.title);
+        if (titleView != null) {
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            titleView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            titleView.setTextColor(titleColor);
+        }
+        TextView summaryView = row.findViewById(android.R.id.summary);
+        if (summaryView != null) {
+            summaryView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            summaryView.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+            summaryView.setTextColor(summaryColor);
         }
     }
 

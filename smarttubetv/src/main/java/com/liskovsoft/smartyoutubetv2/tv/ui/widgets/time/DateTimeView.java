@@ -2,6 +2,7 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.widgets.time;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.os.Build;
 import android.util.AttributeSet;
 import android.view.View;
 import android.widget.TextView;
@@ -9,6 +10,7 @@ import android.widget.TextView;
 import com.liskovsoft.sharedutils.helpers.DateHelper;
 import com.liskovsoft.smartyoutubetv2.common.misc.TickleManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.TickleManager.TickleListener;
+import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 /**
  * Note, same view is used inside player and in as global time view
@@ -35,6 +37,9 @@ public class DateTimeView extends TextView implements TickleListener {
     }
 
     private void init() {
+        if (Build.VERSION.SDK_INT >= 21 && ViewUtil.isTvRedesignEnabled(getContext())) {
+            setFontFeatureSettings("tnum");
+        }
         mTickleManager = TickleManager.instance();
         updateListener();
     }

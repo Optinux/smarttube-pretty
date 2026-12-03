@@ -872,6 +872,21 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         attachReturnToRailOnLeft(cornersRow);
         addSpacedRow(cornersRow, Math.round(4 * density));
 
+        // 7b. Redesigned Android TV UI M3Switch (defaults to off / classic UI)
+        M3QuickToggleRow redesignRow = new M3QuickToggleRow(ctx);
+        redesignRow.setTitle(getString(R.string.tv_redesign_ui));
+        redesignRow.setSegmentedPosition(false, false);
+        redesignRow.bindSwitch(uiData.isTvRedesignEnabled(), false);
+        redesignRow.setOnClickListener(v -> {
+            boolean next = !uiData.isTvRedesignEnabled();
+            uiData.setTvRedesignEnabled(next);
+            uiData.persistNow();
+            redesignRow.bindSwitch(next, true);
+            markNeedsRestart();
+        });
+        attachReturnToRailOnLeft(redesignRow);
+        addSpacedRow(redesignRow, Math.round(4 * density));
+
         // 8. Multiline Titles M3Switch
         M3QuickToggleRow multilineRow = new M3QuickToggleRow(ctx);
         multilineRow.setTitle(getString(R.string.card_multiline_title));

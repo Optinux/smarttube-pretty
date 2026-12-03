@@ -9,8 +9,10 @@ import androidx.leanback.widget.VerticalGridView;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.ChannelUploadsPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.interfaces.VideoGroupPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.views.ChannelUploadsView;
+import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.tv.ui.browse.video.VideoGridFragment;
 import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.misc.ProgressBarManager;
+import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 public class ChannelUploadsFragment extends VideoGridFragment implements ChannelUploadsView {
     private static final String SELECTED_ITEM_INDEX = "SelectedItemIndex";
@@ -62,7 +64,30 @@ public class ChannelUploadsFragment extends VideoGridFragment implements Channel
     public void onViewCreated(View view, Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        removeTopPadding();
+        if (!ViewUtil.isTvRedesignEnabled(getContext())) {
+            removeTopPadding();
+        }
+    }
+
+    @Override
+    protected void applySafeGridLayout() {
+        if (!ViewUtil.isTvRedesignEnabled(getContext())) {
+            return;
+        }
+        super.applySafeGridLayout();
+
+        VerticalGridView browseGrid = getBrowseGrid();
+        if (browseGrid == null) {
+            return;
+        }
+
+        int safeH = getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_horizontal);
+        int safeV = getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_vertical);
+        browseGrid.setPaddingRelative(
+                Math.max(browseGrid.getPaddingStart(), safeH),
+                safeV,
+                Math.max(browseGrid.getPaddingEnd(), safeH),
+                Math.max(browseGrid.getPaddingBottom(), safeV));
     }
 
     @Override
@@ -81,9 +106,28 @@ public class ChannelUploadsFragment extends VideoGridFragment implements Channel
 
         if (!mIsFragmentCreated) {
             mChannelUploadsPresenter.onViewResumed();
+            if (ViewUtil.isTvRedesignEnabled(getContext())) {
+                restoreFocusIfNeeded();
+            }
         }
 
         mIsFragmentCreated = false;
+    }
+
+    private void restoreFocusIfNeeded() {
+        VerticalGridView browseGrid = getBrowseGrid();
+        if (browseGrid == null || getView() == null || getAdapter() == null || getAdapter().isEmpty()) {
+            return;
+        }
+        if (getView().findFocus() == null) {
+            int targetPos = Math.max(0, Math.min(getPosition(), getAdapter().size() - 1));
+            browseGrid.setSelectedPosition(targetPos);
+            browseGrid.post(() -> {
+                if (isAdded() && getView() != null && getView().findFocus() == null) {
+                    browseGrid.requestFocus();
+                }
+            });
+        }
     }
 
     @Override

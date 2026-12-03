@@ -3,7 +3,10 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.widgets.vineyard;
 import android.content.Context;
 import android.content.res.TypedArray;
 import android.graphics.PorterDuff;
+import android.graphics.Typeface;
+import android.text.TextUtils;
 import android.util.AttributeSet;
+import android.util.TypedValue;
 import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -34,18 +37,52 @@ public class TagCardView extends BaseCardView {
         setCardType(CARD_TYPE_MAIN_ONLY);
 
         Context context = getContext();
+        boolean tvRedesign = ViewUtil.isTvRedesignEnabled(context);
         int bgColor = ViewUtil.getThemeColor(context, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
-        float pillRadius = getResources().getDimension(R.dimen.m3_pill_corner_radius);
-        setBackground(ViewUtil.createRoundedDrawable(bgColor, 0, 0, pillRadius));
-        ViewUtil.applyRoundedOutline(this, pillRadius);
 
-        LayoutInflater inflater = LayoutInflater.from(context);
-        View view = inflater.inflate(R.layout.view_tag_card, this);
+        if (tvRedesign) {
+            float density = context.getResources().getDisplayMetrics().density;
+            int minHeightPx = Math.round(44 * density);
+            int padHPx = Math.round(16 * density);
+            int padVPx = Math.round(10 * density);
+            setMinimumHeight(minHeightPx);
 
-        mTagNameText = view.findViewById(R.id.text_tag_name);
-        mResultImage = view.findViewById(R.id.image_icon);
-        if (mTagNameText != null) {
-            mTagNameText.setTextColor(ViewUtil.getThemeColor(context, R.attr.m3OnSurface, R.color.m3_on_surface));
+            int hairlineColor = ViewUtil.getThemeColor(context, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
+            int hairlineStrokePx = getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
+            float pillRadius = 22f * density;
+            setBackground(ViewUtil.createRoundedDrawable(bgColor, hairlineColor, hairlineStrokePx, pillRadius));
+
+            LayoutInflater inflater = LayoutInflater.from(context);
+            View view = inflater.inflate(R.layout.view_tag_card, this);
+            if (getChildCount() > 0) {
+                View contentRoot = getChildAt(0);
+                contentRoot.setMinimumHeight(minHeightPx);
+                contentRoot.setPaddingRelative(padHPx, padVPx, padHPx, padVPx);
+            }
+
+            mTagNameText = view.findViewById(R.id.text_tag_name);
+            mResultImage = view.findViewById(R.id.image_icon);
+            if (mTagNameText != null) {
+                mTagNameText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+                mTagNameText.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                mTagNameText.setIncludeFontPadding(false);
+                mTagNameText.setSingleLine(true);
+                mTagNameText.setEllipsize(TextUtils.TruncateAt.END);
+                mTagNameText.setTextColor(ViewUtil.getThemeColor(context, R.attr.m3OnSurface, R.color.m3_on_surface));
+            }
+        } else {
+            float pillRadius = getResources().getDimension(R.dimen.m3_pill_corner_radius);
+            setBackground(ViewUtil.createRoundedDrawable(bgColor, 0, 0, pillRadius));
+            ViewUtil.applyRoundedOutline(this, pillRadius);
+
+            LayoutInflater inflater = LayoutInflater.from(context);
+            View view = inflater.inflate(R.layout.view_tag_card, this);
+
+            mTagNameText = view.findViewById(R.id.text_tag_name);
+            mResultImage = view.findViewById(R.id.image_icon);
+            if (mTagNameText != null) {
+                mTagNameText.setTextColor(ViewUtil.getThemeColor(context, R.attr.m3OnSurface, R.color.m3_on_surface));
+            }
         }
         
         TypedArray cardAttrs =

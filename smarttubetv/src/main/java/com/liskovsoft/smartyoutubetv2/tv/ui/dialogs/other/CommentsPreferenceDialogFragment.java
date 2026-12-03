@@ -66,7 +66,9 @@ public class CommentsPreferenceDialogFragment extends LeanbackPreferenceDialogFr
 
         if (savedInstanceState == null) {
             final DialogPreference preference = getPreference();
-            mDialogTitle = preference.getDialogTitle();
+            if (preference != null) {
+                mDialogTitle = preference.getDialogTitle();
+            }
         }
     }
 
@@ -79,7 +81,22 @@ public class CommentsPreferenceDialogFragment extends LeanbackPreferenceDialogFr
         final CharSequence title = mDialogTitle;
         if (!TextUtils.isEmpty(title)) {
             final TextView titleView = (TextView) view.findViewById(R.id.decor_title);
-            titleView.setText(title);
+            if (titleView != null) {
+                titleView.setText(title);
+            }
+        }
+
+        View parentView = getParentFragment() != null ? getParentFragment().getView() : null;
+        if (PlayerTweaksData.instance(getActivity()).isCommentsPlacedLeft()) {
+            ViewUtil.enableLeftDialog(getActivity(), parentView);
+        }
+        if (mIsTransparent) {
+            // Enable transparent shadow outline on parent (R.id.settings_preference_fragment_container)
+            ViewUtil.enableTransparentDialog(getActivity(), parentView);
+            // Enable transparency on child fragment itself (isn't attached to parent yet)
+            ViewUtil.enableTransparentDialog(getActivity(), view);
+        } else {
+            AppDialogFragment.applyM3SideSheetStyling(getActivity(), parentView, view);
         }
 
         if (mCommentsReceiver == null) {
@@ -163,20 +180,6 @@ public class CommentsPreferenceDialogFragment extends LeanbackPreferenceDialogFr
             adapter.setFocusedMessage(mFocusedMessage);
         }
 
-        View parentView = getParentFragment() != null ? getParentFragment().getView() : null;
-        if (mIsTransparent) {
-            // Enable transparent shadow outline on parent (R.id.settings_preference_fragment_container)
-            ViewUtil.enableTransparentDialog(getActivity(), parentView);
-            // Enable transparency on child fragment itself (isn't attached to parent yet)
-            ViewUtil.enableTransparentDialog(getActivity(), view);
-        } else {
-            AppDialogFragment.applyM3SideSheetStyling(getActivity(), parentView, view);
-        }
-
-        if (PlayerTweaksData.instance(getActivity()).isCommentsPlacedLeft()) {
-            ViewUtil.enableLeftDialog(getActivity(), container);
-        }
-
         return view;
     }
 
@@ -217,8 +220,16 @@ public class CommentsPreferenceDialogFragment extends LeanbackPreferenceDialogFr
     }
 
     private void backupMessages() {
-        MessagesList messagesList = getView().findViewById(R.id.messagesList);
+        View view = getView();
+        if (view == null) {
+            return;
+        }
+        MessagesList messagesList = view.findViewById(R.id.messagesList);
+        if (messagesList == null) {
+            return;
+        }
 
+        @SuppressWarnings("unchecked")
         MessagesListAdapter<ChatItemMessage> adapter = (MessagesListAdapter<ChatItemMessage>) messagesList.getAdapter();
 
         mBackupMessages = adapter != null ? adapter.getMessages() : null;

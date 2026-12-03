@@ -10,6 +10,7 @@ import androidx.preference.ListPreference;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.recyclerview.widget.RecyclerView.Adapter;
 import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.preference.LeanbackListPreferenceDialogFragment;
+import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 public class RadioListPreferenceDialogFragment extends LeanbackListPreferenceDialogFragment {
 
@@ -40,7 +41,12 @@ public class RadioListPreferenceDialogFragment extends LeanbackListPreferenceDia
         if (view != null) {
             VerticalGridView verticalGridView = view.findViewById(android.R.id.list);
             if (verticalGridView != null) {
-                verticalGridView.scrollToPosition(findSelectedPosition());
+                int selectedPosition = findSelectedPosition();
+                if (ViewUtil.isTvRedesignEnabled(verticalGridView.getContext())) {
+                    verticalGridView.setSelectedPosition(selectedPosition);
+                } else {
+                    verticalGridView.scrollToPosition(selectedPosition);
+                }
             }
         }
 
@@ -53,7 +59,7 @@ public class RadioListPreferenceDialogFragment extends LeanbackListPreferenceDia
         }
 
         for (int i = 0; i < mEntryValues.length; i++) {
-            if (mEntryValues[i].equals(mInitialSelection)) {
+            if (mEntryValues[i] != null && mEntryValues[i].equals(mInitialSelection)) {
                 return i;
             }
         }

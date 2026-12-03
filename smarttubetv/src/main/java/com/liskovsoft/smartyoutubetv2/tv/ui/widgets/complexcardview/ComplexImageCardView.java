@@ -3,6 +3,7 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.widgets.complexcardview;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.widget.ImageView.ScaleType;
 import android.widget.TextView;
@@ -39,6 +40,18 @@ public class ComplexImageCardView extends ImageCardView {
     private void init() {
         mComplexImageView = findViewById(R.id.main_image_wrapper);
         mHandler = new Handler(Looper.getMainLooper());
+        if (ViewUtil.isTvRedesignEnabled(getContext())) {
+            TextView titleView = findViewById(R.id.title_text);
+            if (titleView != null) {
+                titleView.setEllipsize(TextUtils.TruncateAt.END);
+                titleView.setIncludeFontPadding(false);
+            }
+            TextView contentView = findViewById(R.id.content_text);
+            if (contentView != null) {
+                contentView.setEllipsize(TextUtils.TruncateAt.END);
+                contentView.setIncludeFontPadding(false);
+            }
+        }
     }
 
     private void enableTitleAnimation(boolean enable) {
@@ -100,6 +113,13 @@ public class ComplexImageCardView extends ImageCardView {
         }
 
         enableVideoPreview(selected);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        enableTitleAnimation(false);
+        enableContentAnimation(false);
+        super.onDetachedFromWindow();
     }
 
     @Override

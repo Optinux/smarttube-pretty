@@ -16,6 +16,7 @@ import androidx.leanback.widget.Presenter;
 import androidx.leanback.widget.Row;
 import androidx.leanback.widget.RowPresenter;
 import androidx.leanback.widget.RowPresenter.ViewHolder;
+import androidx.leanback.widget.VerticalGridView;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.liskovsoft.sharedutils.helpers.Helpers;
@@ -46,6 +47,7 @@ import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
@@ -85,9 +87,19 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
         if (savedInstanceState == null) {
             M3Motion.animateEnter(view, 12f * getResources().getDisplayMetrics().density, 0f);
         }
-        if (getVerticalGridView() != null) {
-            getVerticalGridView().setClipChildren(false);
-            getVerticalGridView().addOnScrollListener(new RecyclerView.OnScrollListener() {
+        VerticalGridView gridView = getVerticalGridView();
+        if (gridView != null) {
+            if (ViewUtil.isTvRedesignEnabled(view.getContext())) {
+                int safeBottomPx = getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_vertical);
+                gridView.setPaddingRelative(
+                        gridView.getPaddingStart(),
+                        gridView.getPaddingTop(),
+                        gridView.getPaddingEnd(),
+                        Math.max(gridView.getPaddingBottom(), safeBottomPx));
+                gridView.setClipToPadding(false);
+            }
+            gridView.setClipChildren(false);
+            gridView.addOnScrollListener(new RecyclerView.OnScrollListener() {
                 @Override
                 public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
                     if (mHeroSpotlightPresenter != null) {
@@ -225,7 +237,7 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
     private void removeById(int id) {
         if (mRowsAdapter != null) {
             VideoGroupObjectAdapter needed = mVideoGroupAdapters.get(id);
-            for (int i = 0; i < mRowsAdapter.size(); i++) {
+            for (int i = mRowsAdapter.size() - 1; i >= 0; i--) {
                 Object row = mRowsAdapter.get(i);
 
                 if (row instanceof ListRow) {
@@ -235,6 +247,37 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
                         mVideoGroupAdapters.remove(id);
                     }
                 }
+            }
+        }
+    }
+
+    private void pruneEmptyRows() {
+        if (mRowsAdapter == null) {
+            return;
+        }
+        boolean removedAny = false;
+        for (int i = mRowsAdapter.size() - 1; i >= 0; i--) {
+            Object row = mRowsAdapter.get(i);
+            if (row instanceof ListRow && ViewUtil.isListRowEmpty(row)) {
+                VideoGroupObjectAdapter emptyAdapter = (VideoGroupObjectAdapter) ((ListRow) row).getAdapter();
+                mRowsAdapter.remove(row);
+                removedAny = true;
+                if (mVideoGroupAdapters != null && emptyAdapter != null) {
+                    Iterator<Map.Entry<Integer, VideoGroupObjectAdapter>> it = mVideoGroupAdapters.entrySet().iterator();
+                    while (it.hasNext()) {
+                        if (it.next().getValue() == emptyAdapter) {
+                            it.remove();
+                        }
+                    }
+                }
+            }
+        }
+        if (removedAny) {
+            if (isHeroSpotlightEnabled() && mChannelHeaderCallback == null) {
+                syncShelfChips();
+            }
+            if (mRowsAdapter.size() > 0 && getSelectedPosition() >= mRowsAdapter.size()) {
+                setSelectedPosition(mRowsAdapter.size() - 1, false);
             }
         }
     }
@@ -319,6 +362,7 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
             VideoGroupObjectAdapter adapter = mVideoGroupAdapters.get(group.getId());
             if (adapter != null) {
                 adapter.remove(group);
+                pruneEmptyRows();
             }
             return;
         } else if (action == VideoGroup.ACTION_SYNC) {
@@ -327,6 +371,7 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
                 freeze(true);
                 adapter.sync(group);
                 freeze(false);
+                pruneEmptyRows();
             }
             return;
         }
@@ -342,6 +387,9 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
             int videoGroupId = group.getId(); // Create unique int from category.
 
             VideoGroupObjectAdapter videoGroupAdapter = new VideoGroupObjectAdapter(group, group.isShorts() ? mShortsPresenter : mCardPresenter);
+            if (videoGroupAdapter.isEmpty()) {
+                return;
+            }
 
             mVideoGroupAdapters.put(videoGroupId, videoGroupAdapter);
 
@@ -458,6 +506,10 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
             }
         }
         if (listRowCount < 2 || chips.isEmpty()) {
+            if (mShelfChipRow != null) {
+                mRowsAdapter.remove(mShelfChipRow);
+                mShelfChipRow = null;
+            }
             return;
         }
         if (mShelfChipRow == null) {

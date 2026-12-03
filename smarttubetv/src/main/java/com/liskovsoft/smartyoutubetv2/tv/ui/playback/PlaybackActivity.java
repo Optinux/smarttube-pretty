@@ -21,6 +21,7 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.tv.ui.common.LeanbackActivity;
+import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 /**
  * Loads PlaybackFragment and delegates input from a game controller.
@@ -53,6 +54,7 @@ public class PlaybackActivity extends LeanbackActivity {
         if (playerThemeResId > 0) {
             setTheme(playerThemeResId);
         }
+        ViewUtil.applyTvRedesignThemeOverlay(this, true);
     }
 
     @Override

@@ -69,7 +69,7 @@ public class ChannelCardPresenter extends LongClickPresenter {
                 ViewUtil.getThemeColor(context, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
 
         mCornerRadius = context.getResources().getDimension(R.dimen.m3_pill_corner_radius);
-        mFocusStrokePx = context.getResources().getDimensionPixelSize(R.dimen.m3_focus_stroke_width);
+        mFocusStrokePx = ViewUtil.getTvFocusStrokePx(context);
         mNewStrokePx = 0;
         mHairlineStrokePx = 0;
 
@@ -79,7 +79,36 @@ public class ChannelCardPresenter extends LongClickPresenter {
         FrameLayout container = (FrameLayout) LayoutInflater.from(context).inflate(R.layout.channel_card, null);
         ViewUtil.applyRoundedOutline(container, mCornerRadius);
 
+        boolean tvRedesign = ViewUtil.isTvRedesignEnabled(context);
+        float density = context.getResources().getDisplayMetrics().density;
+
+        if (tvRedesign) {
+            View wrapper = container.findViewById(R.id.channel_card_wrapper);
+            if (wrapper != null) {
+                int padStart = Math.round(8 * density);
+                int padEnd = Math.round(14 * density);
+                int padV = Math.round(6 * density);
+                wrapper.setPaddingRelative(padStart, padV, padEnd, padV);
+                int cardHeight = context.getResources().getDimensionPixelSize(R.dimen.tv_channel_card_height);
+                wrapper.setMinimumHeight(cardHeight);
+                ViewGroup.LayoutParams wrapperLp = wrapper.getLayoutParams();
+                if (wrapperLp != null) {
+                    wrapperLp.height = cardHeight;
+                    wrapper.setLayoutParams(wrapperLp);
+                }
+            }
+        }
+
         ImageView imageView = container.findViewById(R.id.channel_image);
+        if (tvRedesign && imageView != null) {
+            int avatarSize = Math.round(32 * density);
+            ViewGroup.LayoutParams imgLp = imageView.getLayoutParams();
+            if (imgLp != null) {
+                imgLp.width = avatarSize;
+                imgLp.height = avatarSize;
+                imageView.setLayoutParams(imgLp);
+            }
+        }
         float avatarRadius = context.getResources().getDimension(R.dimen.m3_pill_corner_radius);
         ViewUtil.applyRoundedOutline(imageView, avatarRadius);
 
@@ -90,6 +119,9 @@ public class ChannelCardPresenter extends LongClickPresenter {
         }
 
         TextView textView = container.findViewById(R.id.channel_title);
+        if (tvRedesign && textView != null) {
+            textView.setIncludeFontPadding(false);
+        }
         updateCardStyle(container, textView, false, false, false);
         M3Motion.attachPressFeedback(container, M3Motion.FOCUS_SCALE_SUBTLE);
 
@@ -199,7 +231,7 @@ public class ChannelCardPresenter extends LongClickPresenter {
     protected Pair<Integer, Integer> getCardDimensPx(Context context) {
         return GridFragmentHelper.getCardDimensPx(
                 context, R.dimen.channel_card_width,
-                R.dimen.channel_card_height,
+                ViewUtil.isTvRedesignEnabled(context) ? R.dimen.tv_channel_card_height : R.dimen.channel_card_height,
                 MainUIData.instance(context).getVideoGridScale(),
                 true);
     }

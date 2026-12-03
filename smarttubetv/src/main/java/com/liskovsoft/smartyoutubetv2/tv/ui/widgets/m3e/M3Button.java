@@ -39,6 +39,8 @@ public class M3Button extends LinearLayout {
     private float mCurrentRadiusPx;
     private int mFocusStrokePx;
     private int mHairlineStrokePx;
+    private float mFocusScale = M3Motion.FOCUS_SCALE_DEFAULT;
+    private boolean mTvFocusStrokeEnabled;
 
     private int mRestingFill;
     private int mFocusedFill;
@@ -69,7 +71,7 @@ public class M3Button extends LinearLayout {
         setClickable(true);
 
         float density = context.getResources().getDisplayMetrics().density;
-        int minHeight = Math.round(44 * density);
+        int minHeight = Math.round((ViewUtil.isTvRedesignEnabled(context) ? 48 : 44) * density);
         int padH = Math.round(18 * density);
         int padV = Math.round(10 * density);
         setMinimumHeight(minHeight);
@@ -102,16 +104,34 @@ public class M3Button extends LinearLayout {
 
         setOnFocusChangeListener((v, hasFocus) -> {
             applyVisualState(hasFocus, true);
-            M3Motion.animateFocusScale(this, hasFocus, M3Motion.FOCUS_SCALE_DEFAULT);
+            M3Motion.animateFocusScale(this, hasFocus, mFocusScale);
             if (mExtraFocusListener != null) {
                 mExtraFocusListener.onFocusChange(v, hasFocus);
             }
         });
-        M3Motion.attachPressFeedback(this, M3Motion.FOCUS_SCALE_DEFAULT);
+        M3Motion.attachPressFeedback(this, mFocusScale);
     }
 
     public void addOnFocusChangeListener(@Nullable OnFocusChangeListener listener) {
         mExtraFocusListener = listener;
+    }
+
+    /**
+     * Enables the unified TV 3dp focus stroke and compact button focus scale while keeping
+     * Settings Hub's existing 2dp stroke untouched by default.
+     */
+    public void setTvFocusStrokeEnabled(boolean enabled) {
+        boolean active = enabled && ViewUtil.isTvRedesignEnabled(getContext());
+        mTvFocusStrokeEnabled = active;
+        mFocusStrokePx = getResources().getDimensionPixelSize(
+                active ? R.dimen.tv_focus_stroke_width : R.dimen.m3_focus_stroke_width);
+        mFocusScale = active ? M3Motion.FOCUS_SCALE_ICON : M3Motion.FOCUS_SCALE_DEFAULT;
+        M3Motion.attachPressFeedback(this, mFocusScale);
+        applyVisualState(hasFocus(), false);
+    }
+
+    public boolean isTvFocusStrokeEnabled() {
+        return mTvFocusStrokeEnabled;
     }
 
     public void setButtonStyle(int style) {

@@ -13,6 +13,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.content.ContextCompat;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.helpers.KeyHelpers;
 import com.liskovsoft.sharedutils.mylogger.Log;
@@ -171,12 +172,32 @@ public class WebProxyDialog {
         LayoutInflater inflater = LayoutInflater.from(mContext);
         View contentView = inflater.inflate(R.layout.web_proxy_dialog, null);
 
-        KeyHelpers.fixShowKeyboard(
-                contentView.findViewById(R.id.proxy_host),
-                contentView.findViewById(R.id.proxy_port),
-                contentView.findViewById(R.id.proxy_username),
-                contentView.findViewById(R.id.proxy_password)
-        );
+        EditText hostField = contentView.findViewById(R.id.proxy_host);
+        EditText portField = contentView.findViewById(R.id.proxy_port);
+        EditText userField = contentView.findViewById(R.id.proxy_username);
+        EditText passField = contentView.findViewById(R.id.proxy_password);
+        if (com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData.instance(mContext).isTvRedesignEnabled()) {
+            TextView typeLabel = contentView.findViewById(R.id.proxy_type_label);
+            TextView statusMsg = contentView.findViewById(R.id.proxy_config_message);
+            ThemePaletteHelper.M3Palette palette = ThemePaletteHelper.getActivePalette(mContext);
+            int textColor = palette != null && palette.overrideSurfaces
+                    ? palette.onSurface
+                    : ContextCompat.getColor(mContext, R.color.dialog_text_color);
+            int hintColor = palette != null && palette.overrideSurfaces
+                    ? palette.onSurfaceVariant
+                    : ContextCompat.getColor(mContext, R.color.dialog_text_variant_color);
+            for (EditText field : new EditText[]{hostField, portField, userField, passField}) {
+                field.setTextColor(textColor);
+                field.setHintTextColor(hintColor);
+                field.setTextSize(15f);
+            }
+            typeLabel.setTextColor(textColor);
+            typeLabel.setTextSize(14f);
+            statusMsg.setTextColor(hintColor);
+            statusMsg.setTextSize(14f);
+        }
+
+        KeyHelpers.fixShowKeyboard(hostField, portField, userField, passField);
 
         if (mProxyManager.getProxyType() == Proxy.Type.DIRECT) {
             ((EditText) contentView.findViewById(R.id.proxy_host)).setText("");

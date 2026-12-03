@@ -101,6 +101,24 @@ public final class M3Motion {
     }
 
     /**
+     * Applies unified TV focus scale and elevation feedback via GPU-friendly properties.
+     */
+    public static void applyUnifiedFocus(@Nullable View view, boolean focused, float focusedScale) {
+        animateFocusScale(view, focused, focusedScale);
+        applyTvFocusElevation(view, focused);
+    }
+
+    /**
+     * Animates TV focus elevation between {@link #ELEVATION_REST_DP} and {@link #ELEVATION_FOCUSED_DP}.
+     */
+    public static void applyTvFocusElevation(@Nullable View view, boolean focused) {
+        if (view == null || !ViewUtil.isTvRedesignEnabled(view.getContext())) {
+            return;
+        }
+        animateFocusElevation(view, focused, ELEVATION_REST_DP, ELEVATION_FOCUSED_DP);
+    }
+
+    /**
      * Tactile press feedback that briefly scales toward {@link #PRESS_SCALE} without delaying input.
      */
     public static void animatePressScale(@Nullable View view, boolean pressed, float restingScale) {
@@ -396,6 +414,9 @@ public final class M3Motion {
         view.setAlpha(1.0f);
         view.setTranslationX(0f);
         view.setTranslationY(0f);
+        if (VERSION.SDK_INT >= 21) {
+            view.setElevation(0f);
+        }
     }
 
     private static void cancelTagAnimator(View view, int tagId) {

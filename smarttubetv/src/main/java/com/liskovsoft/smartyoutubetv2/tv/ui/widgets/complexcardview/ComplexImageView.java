@@ -2,7 +2,10 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.widgets.complexcardview;
 
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.os.Build;
 import android.util.AttributeSet;
+import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -60,6 +63,29 @@ public class ComplexImageView extends RelativeLayout {
         mProgressBar = findViewById(R.id.clip_progress);
         mProgressContainer = findViewById(R.id.clip_info);
         mPreviewContainer = findViewById(R.id.preview_container);
+        if (ViewUtil.isTvRedesignEnabled(getContext())) {
+            if (mProgressContainer != null) {
+                int padTopPx = Math.round(18 * getResources().getDisplayMetrics().density);
+                mProgressContainer.setPadding(
+                        mProgressContainer.getPaddingLeft(),
+                        padTopPx,
+                        mProgressContainer.getPaddingRight(),
+                        mProgressContainer.getPaddingBottom());
+                mProgressContainer.setBackgroundResource(R.drawable.tv_card_thumb_scrim);
+            }
+            if (mBadgeText != null) {
+                float pillRadius = getResources().getDimension(R.dimen.m3_badge_corner_radius);
+                mBadgeText.setBackground(ViewUtil.createRoundedDrawable(
+                        androidx.core.content.ContextCompat.getColor(getContext(), R.color.m3_badge_default_bg),
+                        0, 0, pillRadius));
+                mBadgeText.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+                if (Build.VERSION.SDK_INT >= 21) {
+                    mBadgeText.setLetterSpacing(0.04f);
+                }
+                mBadgeText.setTextSize(TypedValue.COMPLEX_UNIT_PX,
+                        getResources().getDimension(R.dimen.tv_card_badge_text_size));
+            }
+        }
     }
 
     /**

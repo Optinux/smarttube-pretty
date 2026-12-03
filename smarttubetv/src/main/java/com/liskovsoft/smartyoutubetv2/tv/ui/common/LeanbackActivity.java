@@ -41,6 +41,12 @@ public abstract class LeanbackActivity extends MotherActivity {
     }
 
     @Override
+    protected void initTheme() {
+        super.initTheme();
+        ViewUtil.applyTvRedesignThemeOverlay(this, this instanceof PlaybackActivity);
+    }
+
+    @Override
     public boolean onSearchRequested() {
         SearchPresenter.instance(this).startSearch(null);
         return true;

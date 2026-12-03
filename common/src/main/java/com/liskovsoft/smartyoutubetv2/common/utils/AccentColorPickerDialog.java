@@ -18,6 +18,7 @@ import android.widget.SeekBar.OnSeekBarChangeListener;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
 
 import com.liskovsoft.sharedutils.helpers.KeyHelpers;
@@ -95,10 +96,12 @@ public final class AccentColorPickerDialog {
             cardBg.setColor(derived.secondaryContainer);
             previewCard.setBackground(cardBg);
 
+            boolean tvRedesign = com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData.instance(context).isTvRedesignEnabled();
             GradientDrawable swatchBg = new GradientDrawable();
             swatchBg.setShape(GradientDrawable.OVAL);
             swatchBg.setColor(currentColor);
-            swatchBg.setStroke(Math.max(1, Math.round(2f * density)), 0x66FFFFFF);
+            swatchBg.setStroke(Math.max(1, Math.round(2f * density)),
+                    tvRedesign ? ColorUtils.setAlphaComponent(derived.onSecondaryContainer, 140) : 0x66FFFFFF);
             previewSwatch.setBackground(swatchBg);
 
             GradientDrawable pillBg = new GradientDrawable();
@@ -106,7 +109,9 @@ public final class AccentColorPickerDialog {
             pillBg.setColor(derived.primary);
             previewPill.setBackground(pillBg);
             previewPill.setTextColor(derived.onPrimary);
-            previewHex.setTextColor(ColorUtils.setAlphaComponent(derived.onSecondaryContainer, 210));
+            previewHex.setTextColor(tvRedesign
+                    ? derived.onSecondaryContainer
+                    : ColorUtils.setAlphaComponent(derived.onSecondaryContainer, 210));
 
             previewHex.setText(hex);
             hueVal.setText(Math.round(hsl[0]) + "°");
@@ -146,9 +151,15 @@ public final class AccentColorPickerDialog {
             refreshPreview.run();
         };
 
+        boolean tvRedesign = com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData.instance(context).isTvRedesignEnabled();
         float density = context.getResources().getDisplayMetrics().density;
-        int swatchSize = Math.round(40 * density);
+        int swatchSize = Math.round((tvRedesign ? 44 : 40) * density);
         int swatchMargin = Math.round(4 * density);
+        M3Palette activePalette = tvRedesign ? ThemePaletteHelper.getActivePalette(context) : null;
+        int focusOutlineColor = activePalette != null
+                ? activePalette.outline
+                : (tvRedesign ? ContextCompat.getColor(context, R.color.dialog_text_color) : 0xEBECECF2);
+        int strokeDp = tvRedesign ? 3 : 2;
         for (int i = 0; i < QUICK_SWATCHES.length; i++) {
             int swatchColor = QUICK_SWATCHES[i];
             View btn = new View(context);
@@ -164,7 +175,7 @@ public final class AccentColorPickerDialog {
             focused.setShape(GradientDrawable.RECTANGLE);
             focused.setCornerRadius(12f * density);
             focused.setColor(swatchColor);
-            focused.setStroke(Math.round(2f * density), 0xEBECECF2);
+            focused.setStroke(Math.round(strokeDp * density), focusOutlineColor);
             GradientDrawable normal = new GradientDrawable();
             normal.setShape(GradientDrawable.OVAL);
             normal.setColor(swatchColor);

@@ -3,6 +3,7 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.widgets.time;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.view.View;
@@ -18,6 +19,7 @@ import com.liskovsoft.smartyoutubetv2.common.misc.TickleManager.TickleListener;
 import com.liskovsoft.smartyoutubetv2.common.prefs.common.DataChangeBase.OnDataChange;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 import com.liskovsoft.smartyoutubetv2.tv.R;
+import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 @SuppressLint("AppCompatCustomView")
 public class EndingTimeView extends TextView implements TickleListener, OnDataChange {
@@ -41,6 +43,9 @@ public class EndingTimeView extends TextView implements TickleListener, OnDataCh
     }
 
     private void init() {
+        if (Build.VERSION.SDK_INT >= 21 && ViewUtil.isTvRedesignEnabled(getContext())) {
+            setFontFeatureSettings("tnum");
+        }
         mTickleManager = TickleManager.instance();
         mPlayerData = PlayerData.instance(getContext());
         updateListener();

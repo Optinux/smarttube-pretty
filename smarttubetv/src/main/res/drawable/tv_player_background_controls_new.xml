@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- https://stackoverflow.com/questions/1622364/how-to-add-padding-to-gradient-shape-in-android/13749983#13749983 -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+       android:insetTop="200dp">
+    <shape android:dither="true">
+        <gradient
+            android:angle="90"
+            android:centerY="0.60"
+            android:startColor="@color/tv_scrim_bottom"
+            android:centerColor="@color/tv_scrim_mid"
+            android:endColor="@color/tv_scrim_transparent"
+            android:type="linear" />
+    </shape>
+</inset>

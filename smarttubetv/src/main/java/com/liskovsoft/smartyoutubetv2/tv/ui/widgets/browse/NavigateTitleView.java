@@ -9,7 +9,11 @@ import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -23,6 +27,7 @@ import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.request.target.SimpleTarget;
 import com.bumptech.glide.request.transition.Transition;
 import com.liskovsoft.mediaserviceinterfaces.oauth.Account;
+import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.locale.LocaleUtility;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.PlaybackPresenter;
@@ -251,33 +256,66 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
         mTitleBadgeView = findViewById(R.id.title_badge);
         mTitleTextView = findViewById(R.id.title_text);
 
+        boolean tvRedesign = ViewUtil.isTvRedesignEnabled(getContext());
+        if (tvRedesign) {
+            setClipChildren(false);
+            setClipToPadding(false);
+            if (mAccountView != null && mAccountView.getParent() instanceof ViewGroup) {
+                ViewGroup startGroup = (ViewGroup) mAccountView.getParent();
+                startGroup.setClipChildren(false);
+                startGroup.setClipToPadding(false);
+            }
+            if (mGlobalClockContainer != null && mGlobalClockContainer.getParent() instanceof ViewGroup) {
+                ViewGroup endGroup = (ViewGroup) mGlobalClockContainer.getParent();
+                endGroup.setClipChildren(false);
+                endGroup.setClipToPadding(false);
+            }
+        }
+
         int orbBg = ViewUtil.getThemeColor(getContext(), R.attr.m3OrbBackground, R.color.m3_grey_surface_container_high);
         int orbFocusedBg = ViewUtil.getThemeColor(getContext(), R.attr.m3OrbFocusedBackground, R.color.m3_grey_primary_container);
         int orbIconColor = ViewUtil.getThemeColor(getContext(), R.attr.m3OrbIconColor, R.color.m3_on_surface);
         int orbStrokeColor = ViewUtil.getThemeColor(getContext(), R.attr.m3Outline, R.color.m3_grey_outline);
         Colors orbColors = new Colors(orbBg, orbFocusedBg, orbIconColor);
-        if (mSearchOrbView != null) {
-            mSearchOrbView.setOrbColors(orbColors);
-            mSearchOrbView.setFocusedStrokeColor(orbStrokeColor);
+        float density = getResources().getDisplayMetrics().density;
+        if (tvRedesign) {
+            int orbSizePx = Math.round(48f * density);
+            int tvStrokePx = ViewUtil.getTvFocusStrokePx(getContext());
+
+            configureTopBarOrb(mSearchOrbView, orbColors, orbStrokeColor, orbSizePx, tvStrokePx);
+            configureTopBarOrb(mAccountView, orbColors, orbStrokeColor, orbSizePx, tvStrokePx);
+            configureTopBarOrb(mLanguageView, orbColors, orbStrokeColor, orbSizePx, tvStrokePx);
+            configureTopBarOrb(mExitPip, orbColors, orbStrokeColor, orbSizePx, tvStrokePx);
+        } else {
+            if (mSearchOrbView != null) {
+                mSearchOrbView.setOrbColors(orbColors);
+                mSearchOrbView.setFocusedStrokeColor(orbStrokeColor);
+            }
+            mAccountView.setOrbColors(orbColors);
+            mAccountView.setFocusedStrokeColor(orbStrokeColor);
+            mLanguageView.setOrbColors(orbColors);
+            mLanguageView.setFocusedStrokeColor(orbStrokeColor);
+            mExitPip.setOrbColors(orbColors);
+            mExitPip.setFocusedStrokeColor(orbStrokeColor);
         }
-        mAccountView.setOrbColors(orbColors);
-        mAccountView.setFocusedStrokeColor(orbStrokeColor);
-        mLanguageView.setOrbColors(orbColors);
-        mLanguageView.setFocusedStrokeColor(orbStrokeColor);
-        mExitPip.setOrbColors(orbColors);
-        mExitPip.setFocusedStrokeColor(orbStrokeColor);
 
         int onSurface = ViewUtil.getThemeColor(getContext(), R.attr.m3OnSurface, R.color.m3_on_surface);
-        int onSurfaceVariant = ViewUtil.getThemeColor(getContext(), R.attr.m3OnSurfaceVariant, R.color.m3_on_surface_variant);
+        int onSurfaceVariant = ViewUtil.getTvOnSurfaceVariantColor(getContext());
         int surfaceContainerHigh = ViewUtil.getThemeColor(getContext(), R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
         int outlineVariant = ViewUtil.getThemeColor(getContext(), R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
         float pillRadius = getResources().getDimension(R.dimen.m3_pill_corner_radius);
         int hairlinePx = getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
-        float density = getResources().getDisplayMetrics().density;
         int padH = Math.round(14 * density);
         int padV = Math.round(6 * density);
 
         mPipTitle.setTextColor(onSurface);
+        if (tvRedesign) {
+            mPipTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+            mPipTitle.setMaxWidth(Math.round(280f * density));
+            mPipTitle.setIncludeFontPadding(false);
+            mPipTitle.setSingleLine(true);
+            mPipTitle.setGravity(Gravity.CENTER_VERTICAL);
+        }
         mPipTitle.setBackground(ViewUtil.createRoundedDrawable(surfaceContainerHigh, outlineVariant, hairlinePx, pillRadius));
         mPipTitle.setPaddingRelative(padH, padV, padH, padV);
         if (mGlobalClockContainer != null) {
@@ -288,6 +326,45 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
         }
 
         updateButtonsVisibility();
+    }
+
+    private static void configureTopBarOrb(
+            @Nullable SearchOrbView orb,
+            @NonNull Colors orbColors,
+            int strokeColor,
+            int orbSizePx,
+            int strokeWidthPx) {
+        if (orb == null) {
+            return;
+        }
+        orb.setClipChildren(false);
+        orb.setClipToPadding(false);
+        ViewGroup.LayoutParams rootLp = orb.getLayoutParams();
+        if (rootLp != null && (rootLp.width != orbSizePx || rootLp.height != orbSizePx)) {
+            rootLp.width = orbSizePx;
+            rootLp.height = orbSizePx;
+            orb.setLayoutParams(rootLp);
+        }
+        View innerOrb = orb.findViewById(androidx.leanback.R.id.search_orb);
+        if (innerOrb != null) {
+            if (innerOrb.getBackground() != null) {
+                innerOrb.setBackground(innerOrb.getBackground().mutate());
+            }
+            ViewGroup.LayoutParams innerLp = innerOrb.getLayoutParams();
+            if (innerLp != null && (innerLp.width != orbSizePx || innerLp.height != orbSizePx)) {
+                innerLp.width = orbSizePx;
+                innerLp.height = orbSizePx;
+                if (innerLp instanceof FrameLayout.LayoutParams) {
+                    ((FrameLayout.LayoutParams) innerLp).gravity = Gravity.CENTER;
+                }
+                innerOrb.setLayoutParams(innerLp);
+            }
+        }
+        Helpers.setField(orb, "mFocusedStrokePx", strokeWidthPx);
+        Helpers.setField(orb, "mFocusedZoom", M3Motion.FOCUS_SCALE_ICON);
+        orb.setOrbColors(orbColors);
+        orb.setFocusedStrokeColor(strokeColor);
+        M3Motion.attachPressFeedback(orb, M3Motion.FOCUS_SCALE_ICON);
     }
 
     private void updateButtonsVisibility() {
@@ -588,8 +665,14 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
 
         // Size of the view might increase after icon change (bug on some firmwares). So, it's better to cache initial values.
         if (mIconWidth == 0 || mIconHeight == 0) {
-            mIconWidth = view.getWidth();
-            mIconHeight = view.getHeight();
+            if (ViewUtil.isTvRedesignEnabled(context)) {
+                int strokeInset = ViewUtil.getTvFocusStrokePx(context) * 2;
+                mIconWidth = Math.max(1, view.getWidth() - strokeInset);
+                mIconHeight = Math.max(1, view.getHeight() - strokeInset);
+            } else {
+                mIconWidth = view.getWidth();
+                mIconHeight = view.getHeight();
+            }
         }
 
         try {

@@ -5,11 +5,17 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Build.VERSION;
 import android.os.Bundle;
-import android.os.Handler;
+import android.text.TextUtils;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
 import androidx.fragment.app.Fragment;
@@ -18,6 +24,7 @@ import androidx.leanback.app.BrowseSupportFragment.MainFragmentAdapter;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.smartyoutubetv2.common.app.models.errors.CategoryEmptyError;
 import com.liskovsoft.smartyoutubetv2.common.app.models.errors.ErrorFragmentData;
+import com.liskovsoft.smartyoutubetv2.common.app.models.errors.PasswordError;
 import com.liskovsoft.smartyoutubetv2.common.app.models.errors.SignInError;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.tv.ui.mod.fragments.ErrorSupportFragment;
@@ -30,9 +37,11 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
     // Override style value 'lb_error_message_max_lines'
     private static final int NORMAL_MAX_LINES = 7;
     private static final int EXPANDED_MAX_LINES = 15;
+    private static final float MAX_CARD_WIDTH_DP = 560f;
+    private static final float MIN_CARD_WIDTH_DP = 360f;
 
-    private final Handler mHandler = new Handler();
     private final ErrorFragmentData mDialogData;
+    private TextView mTitleView;
     private boolean mEnteredOnce;
     private final MainFragmentAdapter<Fragment> mMainFragmentAdapter =
             new MainFragmentAdapter<Fragment>(this) {
@@ -57,6 +66,14 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
     }
 
     @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        if (ViewUtil.isTvRedesignEnabled(view.getContext())) {
+            setupModernContainer(view);
+        }
+    }
+
+    @Override
     public void onStart() {
         super.onStart();
 
@@ -67,35 +84,161 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
         }
     }
 
+    @Override
+    public void onDestroyView() {
+        mTitleView = null;
+        super.onDestroyView();
+    }
+
+    private void setupModernContainer(@NonNull View root) {
+        Context context = root.getContext();
+        float density = context.getResources().getDisplayMetrics().density;
+        int safeH = context.getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_horizontal);
+        int safeV = context.getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_vertical);
+
+        root.setPaddingRelative(safeH, safeV, safeH, safeV);
+        if (root instanceof ViewGroup) {
+            ((ViewGroup) root).setClipChildren(false);
+            ((ViewGroup) root).setClipToPadding(false);
+        }
+        root.setNextFocusLeftId(View.NO_ID);
+        root.setNextFocusUpId(View.NO_ID);
+
+        TextView messageView = (TextView) Helpers.getField(this, "mTextView");
+        ImageView imageView = (ImageView) Helpers.getField(this, "mImageView");
+        Button buttonView = (Button) Helpers.getField(this, "mButton");
+        if (messageView == null || !(messageView.getParent() instanceof LinearLayout)) {
+            return;
+        }
+
+        LinearLayout container = (LinearLayout) messageView.getParent();
+        int cardPadH = Math.round(32f * density);
+        int cardPadV = Math.round(28f * density);
+        int maxCardWidthPx = Math.round(MAX_CARD_WIDTH_DP * density);
+        int minCardWidthPx = Math.round(MIN_CARD_WIDTH_DP * density);
+        int surfaceColor = ViewUtil.getThemeColor(
+                context, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
+        int outlineVariant = ViewUtil.getThemeColor(
+                context, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
+        float cardRadius = context.getResources().getDimension(R.dimen.m3_dialog_corner_radius);
+        int hairlinePx = context.getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
+
+        container.setBackground(
+                ViewUtil.createRoundedDrawable(surfaceColor, outlineVariant, hairlinePx, cardRadius));
+        container.setPaddingRelative(cardPadH, cardPadV, cardPadH, cardPadV);
+        container.setGravity(Gravity.CENTER_HORIZONTAL);
+        container.setClipChildren(false);
+        container.setClipToPadding(false);
+
+        if (imageView != null) {
+            int iconSizePx = Math.round(64f * density);
+            ViewGroup.LayoutParams imgLp = imageView.getLayoutParams();
+            if (imgLp != null) {
+                imgLp.width = iconSizePx;
+                imgLp.height = iconSizePx;
+                imageView.setLayoutParams(imgLp);
+            }
+        }
+
+        if (mTitleView == null) {
+            mTitleView = new TextView(context);
+            mTitleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f);
+            mTitleView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            mTitleView.setTextColor(ViewUtil.getThemeColor(context, R.attr.m3OnSurface, R.color.m3_on_surface));
+            mTitleView.setGravity(Gravity.CENTER);
+            mTitleView.setMaxLines(2);
+            mTitleView.setEllipsize(TextUtils.TruncateAt.END);
+            mTitleView.setMaxWidth(Math.max(0, maxCardWidthPx - cardPadH * 2));
+            LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            titleLp.gravity = Gravity.CENTER_HORIZONTAL;
+            titleLp.topMargin = Math.round(14f * density);
+            int insertIdx = container.indexOfChild(messageView);
+            container.addView(mTitleView, Math.max(0, insertIdx), titleLp);
+        }
+
+        messageView.setGravity(Gravity.CENTER);
+        messageView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+        messageView.setLineSpacing(0f, 1.25f);
+        messageView.setMaxWidth(Math.max(0, maxCardWidthPx - cardPadH * 2));
+        if (messageView.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+            ViewGroup.MarginLayoutParams msgLp = (ViewGroup.MarginLayoutParams) messageView.getLayoutParams();
+            msgLp.topMargin = Math.round(10f * density);
+            messageView.setLayoutParams(msgLp);
+        }
+
+        if (buttonView != null && buttonView.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+            ViewGroup.MarginLayoutParams btnLp = (ViewGroup.MarginLayoutParams) buttonView.getLayoutParams();
+            btnLp.topMargin = Math.round(20f * density);
+            buttonView.setLayoutParams(btnLp);
+        }
+
+        root.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            int availWidth = Math.max(0, (right - left) - safeH * 2);
+            if (availWidth <= 0) {
+                return;
+            }
+            int cappedCardWidth = Math.min(maxCardWidthPx, availWidth);
+            int maxContentWidth = Math.max(0, cappedCardWidth - cardPadH * 2);
+            container.setMinimumWidth(Math.min(minCardWidthPx, cappedCardWidth));
+            if (mTitleView != null) {
+                mTitleView.setMaxWidth(maxContentWidth);
+            }
+            messageView.setMaxWidth(maxContentWidth);
+        });
+    }
+
     private void setDialogContent() {
         if (mDialogData == null || getActivity() == null) {
             return;
         }
 
         Context context = getActivity();
+        boolean tvRedesign = ViewUtil.isTvRedesignEnabled(context);
 
         boolean isSadCloud = mDialogData instanceof CategoryEmptyError || mDialogData instanceof SignInError;
         if (isSadCloud) {
             setImageDrawable(ContextCompat.getDrawable(context, R.drawable.lb_ic_sad_cloud));
         }
 
-        setMessage(mDialogData.getMessage());
+        ImageView mImageView = (ImageView) Helpers.getField(this, "mImageView");
+        if (tvRedesign) {
+            String title = resolveErrorTitle(context, mDialogData);
+            String body = resolveErrorBody(mDialogData, title);
+            setMessage(body);
+
+            if (mTitleView != null) {
+                mTitleView.setText(title);
+                mTitleView.setVisibility(TextUtils.isEmpty(title) ? View.GONE : View.VISIBLE);
+                if (mTitleView.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                    ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) mTitleView.getLayoutParams();
+                    lp.topMargin = (mImageView != null && mImageView.getVisibility() == View.VISIBLE)
+                            ? Math.round(14f * context.getResources().getDisplayMetrics().density)
+                            : 0;
+                    mTitleView.setLayoutParams(lp);
+                }
+            }
+        } else {
+            setMessage(mDialogData.getMessage());
+        }
 
         TextView mTextView = (TextView) Helpers.getField(this, "mTextView");
-        ImageView mImageView = (ImageView) Helpers.getField(this, "mImageView");
         if (mTextView != null) {
             if (mImageView != null) {
                 mTextView.setMaxLines(mImageView.getVisibility() == View.GONE ? EXPANDED_MAX_LINES : NORMAL_MAX_LINES);
             }
-            mTextView.setTextColor(ViewUtil.getThemeColor(
-                    context, R.attr.m3OnSurface, R.color.m3_on_surface));
+            mTextView.setTextColor(tvRedesign
+                    ? ViewUtil.getTvOnSurfaceVariantColor(context)
+                    : ViewUtil.getThemeColor(context, R.attr.m3OnSurface, R.color.m3_on_surface));
+            if (tvRedesign) {
+                mTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+            }
             mTextView.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
         }
 
         if (mImageView != null) {
             if (isSadCloud) {
-                mImageView.setColorFilter(ViewUtil.getThemeColor(
-                        context, R.attr.m3OnSurfaceVariant, R.color.m3_on_surface_variant));
+                mImageView.setColorFilter(ViewUtil.getTvOnSurfaceVariantColor(context));
             } else {
                 mImageView.clearColorFilter();
             }
@@ -109,6 +252,40 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
         } else if (mButton != null) {
             mButton.setVisibility(View.GONE);
         }
+    }
+
+    private static String resolveErrorTitle(@NonNull Context context, @NonNull ErrorFragmentData data) {
+        if (data instanceof SignInError) {
+            return context.getString(R.string.library_signin_subtitle);
+        }
+        if (data instanceof PasswordError) {
+            return context.getString(R.string.enter_account_password);
+        }
+        String raw = data.getMessage() != null ? data.getMessage().trim() : "";
+        if (!raw.isEmpty()) {
+            int nl = raw.indexOf('\n');
+            if (nl > 0 && nl <= 60) {
+                return raw.substring(0, nl).trim();
+            }
+        }
+        return context.getString(R.string.error_fragment_message);
+    }
+
+    private static String resolveErrorBody(@NonNull ErrorFragmentData data, @NonNull String resolvedTitle) {
+        if (data instanceof PasswordError) {
+            return "";
+        }
+        String raw = data.getMessage() != null ? data.getMessage().trim() : "";
+        if (raw.isEmpty()) {
+            return "";
+        }
+        if (!(data instanceof SignInError)) {
+            int nl = raw.indexOf('\n');
+            if (nl > 0 && nl <= 60 && raw.substring(0, nl).trim().equals(resolvedTitle)) {
+                return raw.substring(nl + 1).trim();
+            }
+        }
+        return raw;
     }
 
     private void styleActionButton(Context context, Button button) {
@@ -128,10 +305,20 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
         int outline = ViewUtil.getThemeColor(
                 context, R.attr.m3Outline, R.color.m3_grey_outline);
         float pillRadius = context.getResources().getDimension(R.dimen.m3_pill_corner_radius);
-        int strokeWidthPx = context.getResources().getDimensionPixelSize(R.dimen.m3_focus_stroke_width);
+        int strokeWidthPx = ViewUtil.getTvFocusStrokePx(context);
+        boolean tvRedesign = ViewUtil.isTvRedesignEnabled(context);
+        float focusScale = tvRedesign ? M3Motion.FOCUS_SCALE_ICON : M3Motion.FOCUS_SCALE_CARD;
 
         int padH = Math.round(24 * density);
         int padV = Math.round(12 * density);
+        if (tvRedesign) {
+            int minHeightPx = Math.round(48 * density);
+            button.setMinHeight(minHeightPx);
+            button.setMinimumHeight(minHeightPx);
+            button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+            button.setNextFocusLeftId(View.NO_ID);
+            button.setNextFocusUpId(View.NO_ID);
+        }
         button.setPaddingRelative(padH, padV, padH, padV);
         button.setAllCaps(false);
         button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -154,7 +341,8 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
                 (fraction, currentFill) -> button.setTextColor(
                         ColorUtils.blendARGB(initiallyFocused ? defaultText : focusedText,
                                 initiallyFocused ? focusedText : defaultText, fraction)));
-        M3Motion.animateFocusScale(button, initiallyFocused, M3Motion.FOCUS_SCALE_CARD);
+        M3Motion.animateFocusScale(button, initiallyFocused, focusScale);
+        M3Motion.applyTvFocusElevation(button, initiallyFocused);
 
         button.setOnFocusChangeListener((v, hasFocus) -> {
             int fromText = hasFocus ? defaultText : focusedText;
@@ -171,9 +359,10 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
                     pillRadius,
                     (fraction, currentFill) -> button.setTextColor(
                             ColorUtils.blendARGB(fromText, toText, fraction)));
-            M3Motion.animateFocusScale(v, hasFocus, M3Motion.FOCUS_SCALE_CARD);
+            M3Motion.animateFocusScale(v, hasFocus, focusScale);
+            M3Motion.applyTvFocusElevation(v, hasFocus);
         });
-        M3Motion.attachPressFeedback(button, M3Motion.FOCUS_SCALE_CARD);
+        M3Motion.attachPressFeedback(button, focusScale);
     }
 
     @Override

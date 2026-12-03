@@ -12,6 +12,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.content.ContextCompat;
 
 import com.liskovsoft.smartyoutubetv2.common.R;
 import com.liskovsoft.smartyoutubetv2.common.utils.ThemePaletteHelper;
@@ -138,11 +139,20 @@ public final class UpdateDialogHelper {
         ScrollView scrollView = new ScrollView(activity);
         scrollView.setFocusable(true);
 
+        boolean tvRedesign = com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData.instance(activity).isTvRedesignEnabled();
         TextView bodyView = new TextView(activity);
         bodyView.setPadding(padH, padV, padH, padV);
-        bodyView.setTextSize(15f);
-        bodyView.setLineSpacing(0f, 1.2f);
-        bodyView.setTextColor(0xFFECEDF2);
+        bodyView.setTextSize(tvRedesign ? 16f : 15f);
+        bodyView.setLineSpacing(0f, tvRedesign ? 1.25f : 1.2f);
+        if (tvRedesign) {
+            ThemePaletteHelper.M3Palette activePalette = ThemePaletteHelper.getActivePalette(activity);
+            int bodyColor = activePalette != null && activePalette.overrideSurfaces
+                    ? activePalette.onSurface
+                    : ContextCompat.getColor(activity, R.color.dialog_text_color);
+            bodyView.setTextColor(bodyColor);
+        } else {
+            bodyView.setTextColor(0xFFECEDF2);
+        }
         bodyView.setText(buildUpdateSummary(activity, manifest, requiresUpgrade));
         scrollView.addView(bodyView);
 

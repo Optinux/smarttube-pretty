@@ -2,6 +2,8 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.browse.video;
 
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -10,6 +12,7 @@ import androidx.leanback.widget.Presenter;
 import androidx.leanback.widget.Row;
 import androidx.leanback.widget.RowPresenter;
 import androidx.leanback.widget.VerticalGridPresenter;
+import androidx.leanback.widget.VerticalGridView;
 
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.VideoGroup;
@@ -73,8 +76,74 @@ public class VideoGridFragment extends GridFragment implements VideoSection {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        if (ViewUtil.isTvRedesignEnabled(getContext())) {
+            applySafeGridLayout();
+        }
         if (savedInstanceState == null) {
             M3Motion.animateEnter(view, 12f * getResources().getDisplayMetrics().density, 0f);
+        }
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (ViewUtil.isTvRedesignEnabled(getContext())) {
+            syncGridSelection();
+        }
+    }
+
+    /**
+     * Enforces overscan-safe grid padding, unified 20dp gutters, and unclipped focus rings/zooms.
+     */
+    protected void applySafeGridLayout() {
+        if (!ViewUtil.isTvRedesignEnabled(getContext())) {
+            return;
+        }
+        VerticalGridView browseGrid = getBrowseGrid();
+        if (browseGrid == null) {
+            return;
+        }
+        int safeH = getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_horizontal);
+        int safeV = getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_vertical);
+        int gutter = getResources().getDimensionPixelSize(R.dimen.tv_grid_gutter);
+        browseGrid.setHorizontalSpacing(gutter);
+        browseGrid.setVerticalSpacing(Math.max(browseGrid.getVerticalSpacing(), gutter));
+        browseGrid.setPaddingRelative(
+                Math.max(browseGrid.getPaddingStart(), safeH),
+                Math.max(browseGrid.getPaddingTop(), safeV),
+                Math.max(browseGrid.getPaddingEnd(), safeH),
+                Math.max(browseGrid.getPaddingBottom(), safeV));
+        browseGrid.setClipToPadding(false);
+        browseGrid.setClipChildren(false);
+        disableAncestorClipping(browseGrid);
+    }
+
+    private void disableAncestorClipping(View child) {
+        View root = getView();
+        ViewParent parent = child.getParent();
+        while (parent instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) parent;
+            group.setClipChildren(false);
+            group.setClipToPadding(false);
+            if (group == root) {
+                break;
+            }
+            parent = group.getParent();
+        }
+    }
+
+    private void syncGridSelection() {
+        VerticalGridView browseGrid = getBrowseGrid();
+        if (browseGrid == null || mGridAdapter == null || mGridAdapter.isEmpty()) {
+            return;
+        }
+        if (mSelectedItemIndex >= 0 || mSelectedItem != null) {
+            restorePosition();
+            return;
+        }
+        int pos = getSelectedPosition();
+        if (pos >= 0 && pos < mGridAdapter.size() && browseGrid.getSelectedPosition() != pos) {
+            browseGrid.setSelectedPosition(pos);
         }
     }
 

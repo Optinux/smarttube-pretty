@@ -427,6 +427,13 @@ public class MainUISettingsPresenter extends BasePresenter<Void> {
                 optionItem -> mMainUIData.setChannelSearchBarEnabled(optionItem.isSelected()),
                 mMainUIData.isChannelSearchBarEnabled()));
 
+        options.add(UiOptionItem.from(getContext().getString(R.string.tv_redesign_ui),
+                optionItem -> {
+                    mMainUIData.setTvRedesignEnabled(optionItem.isSelected());
+                    mRestartApp = true;
+                },
+                mMainUIData.isTvRedesignEnabled()));
+
         options.add(UiOptionItem.from(getContext().getString(R.string.channels_auto_load),
                 optionItem -> mMainUIData.setUploadsAutoLoadEnabled(optionItem.isSelected()),
                 mMainUIData.isUploadsAutoLoadEnabled()));

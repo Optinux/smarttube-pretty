@@ -8,6 +8,7 @@ import androidx.leanback.widget.RowPresenter;
 
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.m3e.M3ChipBarView;
+import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 /**
  * Renders an M3 Expressive horizontal quick-jump chip strip inside MultipleRowsFragment.
@@ -26,9 +27,16 @@ public class ShelfChipPresenter extends RowPresenter {
         wrapper.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
-        int padStart = ctx.getResources().getDimensionPixelSize(R.dimen.lb_browse_padding_start);
-        int padEnd = ctx.getResources().getDimensionPixelSize(R.dimen.lb_browse_padding_end);
-        wrapper.setPaddingRelative(padStart, Math.round(2 * density), padEnd, Math.round(10 * density));
+        boolean tvRedesign = ViewUtil.isTvRedesignEnabled(ctx);
+        int padStart = ctx.getResources().getDimensionPixelSize(
+                tvRedesign ? R.dimen.tv_safe_margin_horizontal : R.dimen.lb_browse_padding_start);
+        int padEnd = ctx.getResources().getDimensionPixelSize(
+                tvRedesign ? R.dimen.tv_safe_margin_horizontal : R.dimen.lb_browse_padding_end);
+        wrapper.setPaddingRelative(
+                padStart,
+                Math.round((tvRedesign ? 6 : 2) * density),
+                padEnd,
+                Math.round((tvRedesign ? 12 : 10) * density));
         wrapper.setClipChildren(false);
         wrapper.setClipToPadding(false);
 

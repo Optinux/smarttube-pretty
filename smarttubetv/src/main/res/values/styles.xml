@@ -130,6 +130,87 @@
     </style>
 
     <!-- ============================================================ -->
+    <!-- Redesigned Android TV UI Styles & Theme Overlays             -->
+    <!-- ============================================================ -->
+    <style name="TextAppearance.TV.RowHeader" parent="TextAppearance.M3.RowHeader">
+        <item name="android:textSize">22sp</item>
+    </style>
+
+    <style name="Widget.TV.Row.Header" parent="Widget.M3.Row.Header">
+        <item name="android:textAppearance">@style/TextAppearance.TV.RowHeader</item>
+    </style>
+
+    <style name="TextAppearance.TV.Header" parent="TextAppearance.M3.Header">
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <style name="Widget.TV.Header" parent="Widget.M3.Header">
+        <item name="android:textAppearance">@style/TextAppearance.TV.Header</item>
+    </style>
+
+    <style name="TextAppearance.TV.CardTitle" parent="TextAppearance.M3.CardTitle">
+        <item name="android:textSize">16sp</item>
+        <item name="android:lineSpacingMultiplier">1.15</item>
+    </style>
+
+    <style name="TextAppearance.TV.CardContent" parent="TextAppearance.M3.CardContent">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/tv_on_surface_variant</item>
+    </style>
+
+    <style name="Widget.TV.ImageCardView.TitleStyle" parent="Widget.M3.ImageCardView.TitleStyle">
+        <item name="android:textAppearance">@style/TextAppearance.TV.CardTitle</item>
+        <item name="android:layout_marginBottom">4dp</item>
+    </style>
+
+    <style name="Widget.TV.ImageCardView.ContentStyle" parent="Widget.M3.ImageCardView.ContentStyle">
+        <item name="android:textAppearance">@style/TextAppearance.TV.CardContent</item>
+    </style>
+
+    <style name="GridViewStyle.TV" parent="Widget.Leanback.GridItems.VerticalGridView">
+        <item name="android:horizontalSpacing">@dimen/tv_grid_gutter</item>
+        <item name="android:verticalSpacing">@dimen/tv_grid_item_vertical_spacing</item>
+    </style>
+
+    <style name="RowViewStyle.TV" parent="Widget.Leanback.Row.HorizontalGridView">
+        <item name="android:horizontalSpacing">@dimen/tv_grid_gutter</item>
+    </style>
+
+    <style name="BrowseHeaderStyle.TV" parent="Widget.Leanback.Headers.VerticalGridView">
+        <item name="android:verticalSpacing">@dimen/tv_browse_headers_vertical_spacing</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:clipToPadding">false</item>
+        <item name="android:clipChildren">false</item>
+    </style>
+
+    <style name="TvRedesign.ThemeOverlay.Browse" parent="">
+        <item tools:targetApi="18" name="android:windowOverscan">false</item>
+        <item name="browsePaddingStart">@dimen/tv_safe_margin_horizontal</item>
+        <item name="browsePaddingEnd">@dimen/tv_safe_margin_horizontal</item>
+        <item name="browsePaddingTop">@dimen/tv_safe_margin_vertical</item>
+        <item name="browseRowsMarginTop">@dimen/tv_browse_rows_margin_top</item>
+        <item name="itemsVerticalGridStyle">@style/GridViewStyle.TV</item>
+        <item name="rowHorizontalGridStyle">@style/RowViewStyle.TV</item>
+        <item name="headersVerticalGridStyle">@style/BrowseHeaderStyle.TV</item>
+        <item name="headerStyle">@style/Widget.TV.Header</item>
+        <item name="rowHeaderStyle">@style/Widget.TV.Row.Header</item>
+        <item name="imageCardViewTitleStyle">@style/Widget.TV.ImageCardView.TitleStyle</item>
+        <item name="imageCardViewContentStyle">@style/Widget.TV.ImageCardView.ContentStyle</item>
+    </style>
+
+    <style name="TvRedesign.ThemeOverlay.Player" parent="">
+        <item tools:targetApi="18" name="android:windowOverscan">false</item>
+        <item name="browsePaddingStart">@dimen/tv_safe_margin_horizontal</item>
+        <item name="browsePaddingEnd">@dimen/tv_safe_margin_horizontal</item>
+        <item name="browsePaddingTop">@dimen/tv_safe_margin_vertical</item>
+        <item name="itemsVerticalGridStyle">@style/GridViewStyle.TV</item>
+        <item name="rowHorizontalGridStyle">@style/RowViewStyle.TV</item>
+        <item name="imageCardViewTitleStyle">@style/Widget.TV.ImageCardView.TitleStyle</item>
+        <item name="imageCardViewContentStyle">@style/Widget.TV.ImageCardView.ContentStyle</item>
+    </style>
+
+    <!-- ============================================================ -->
     <!-- Color scheme: Teal (M3 Expressive Ocean Teal)                -->
     <!-- ============================================================ -->
     <style name="App.Theme.Leanback.Player" parent="Theme.Leanback">

@@ -7,16 +7,21 @@ import android.support.v4.media.MediaMetadataCompat;
 import android.support.v4.media.session.MediaSessionCompat;
 import android.support.v4.media.session.PlaybackStateCompat;
 import android.text.TextUtils;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewStub;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.ColorUtils;
+import androidx.core.view.MarginLayoutParamsCompat;
 import androidx.leanback.app.RowsSupportFragment;
 import androidx.leanback.media.PlayerAdapter;
 import androidx.leanback.widget.ArrayObjectAdapter;
@@ -87,6 +92,7 @@ import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.chat.LiveChatView;
 import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.time.DateTimeView;
 import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.time.EndingTimeView;
 import com.liskovsoft.smartyoutubetv2.tv.util.M3Motion;
+import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 import com.liskovsoft.googlecommon.common.helpers.YouTubeHelper;
 
 import java.io.InputStream;
@@ -169,11 +175,91 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
     public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
         View root = super.onCreateView(inflater, container, savedInstanceState);
 
+        if (root != null && ViewUtil.isTvRedesignEnabled(getContext())) {
+            applyTvRedesignPlaybackLayout(root);
+        }
+
         // We should use internal progress manager because it's used in many places like Exo engine etc.
         // ProgressBar.setRootView already called at this moment.
         ProgressBarManager.setup(getProgressBarManager(), (ViewGroup) root);
 
         return root;
+    }
+
+    private void applyTvRedesignPlaybackLayout(@NonNull View root) {
+        if (getContext() == null) {
+            return;
+        }
+        root.setFocusable(true);
+        if (root instanceof ViewGroup) {
+            ((ViewGroup) root).setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        }
+
+        int safeHorizontalMin = getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_horizontal_min);
+        int safeVertical = getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_vertical);
+
+        View liveChatWrapper = root.findViewById(R.id.live_chat_wrapper);
+        if (liveChatWrapper != null) {
+            ViewGroup.LayoutParams rawLp = liveChatWrapper.getLayoutParams();
+            if (rawLp instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) rawLp;
+                lp.gravity = Gravity.END;
+                MarginLayoutParamsCompat.setMarginEnd(lp, safeHorizontalMin);
+                liveChatWrapper.setLayoutParams(lp);
+            }
+            liveChatWrapper.setPadding(
+                    liveChatWrapper.getPaddingLeft(), safeVertical,
+                    liveChatWrapper.getPaddingRight(), safeVertical);
+            if (liveChatWrapper instanceof ViewGroup) {
+                ((ViewGroup) liveChatWrapper).setClipToPadding(false);
+            }
+        }
+
+        View overlayWrapper = root.findViewById(R.id.player_overlay_wrapper);
+        if (overlayWrapper != null) {
+            ViewGroup.LayoutParams rawLp = overlayWrapper.getLayoutParams();
+            if (rawLp instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) rawLp;
+                lp.gravity = Gravity.TOP | Gravity.END;
+                lp.topMargin = safeVertical;
+                MarginLayoutParamsCompat.setMarginEnd(lp, safeHorizontalMin);
+                overlayWrapper.setLayoutParams(lp);
+            }
+            if (overlayWrapper instanceof LinearLayout) {
+                ((LinearLayout) overlayWrapper).setGravity(Gravity.END);
+            }
+            overlayWrapper.setPadding(0, 0, 0, 0);
+        }
+
+        View debugViewGroup = root.findViewById(R.id.debug_view_group);
+        if (debugViewGroup != null) {
+            ViewGroup.LayoutParams rawLp = debugViewGroup.getLayoutParams();
+            if (rawLp instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) rawLp;
+                lp.gravity = Gravity.TOP | Gravity.START;
+                lp.topMargin = safeVertical;
+                MarginLayoutParamsCompat.setMarginStart(lp, safeHorizontalMin);
+                debugViewGroup.setLayoutParams(lp);
+            }
+            int debugPad = Math.round(12 * getResources().getDisplayMetrics().density);
+            debugViewGroup.setPadding(debugPad, debugPad, debugPad, debugPad);
+            styleDebugOverlay(debugViewGroup);
+        }
+    }
+
+    private void styleDebugOverlay(@Nullable View debugViewGroup) {
+        if (debugViewGroup == null || getContext() == null) {
+            return;
+        }
+        int surfaceHigh = ViewUtil.getThemeColor(
+                getContext(), R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
+        int bgColor = ColorUtils.setAlphaComponent(surfaceHigh, 224);
+        int outlineVariant = ViewUtil.getThemeColor(
+                getContext(), R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
+        int hairlinePx = getContext().getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
+        float radiusPx = getContext().getResources().getDimension(R.dimen.m3_card_small_corner_radius);
+        debugViewGroup.setBackground(ViewUtil.createRoundedDrawable(bgColor, outlineVariant, hairlinePx, radiusPx));
+        ViewUtil.applyRoundedOutline(debugViewGroup, radiusPx);
     }
 
     @Override
@@ -189,7 +275,10 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
      */
     private void updatePlayerBackground() {
         if (isOverlayShown()) {
-            setBackgroundResource(isSuggestionsShown() ? R.drawable.player_background_suggestions : R.drawable.player_background_controls);
+            boolean tvRedesign = ViewUtil.isTvRedesignEnabled(getContext());
+            int suggestionsRes = tvRedesign ? R.drawable.tv_player_background_suggestions : R.drawable.player_background_suggestions;
+            int controlsRes = tvRedesign ? R.drawable.tv_player_background_controls : R.drawable.player_background_controls;
+            setBackgroundResource(isSuggestionsShown() ? suggestionsRes : controlsRes);
         }
     }
 
@@ -1230,6 +1319,12 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
         boolean animate = mIsUIAnimationsEnabled && M3Motion.areAnimationsEnabled(getContext());
         super.showControlsOverlay(animate);
 
+        if (ViewUtil.isTvRedesignEnabled(getContext())
+                && isOverlayShown() && mRowsSupportFragment != null && mRowsSupportFragment.getVerticalGridView() != null
+                && !mRowsSupportFragment.getVerticalGridView().hasFocus()) {
+            mRowsSupportFragment.getVerticalGridView().requestFocus();
+        }
+
         // Do throttle. Called so many times. Rely on boxing because initial state is unknown.
         if (mIsControlsShownPreviously != null && mIsControlsShownPreviously) {
             return;
@@ -1252,6 +1347,14 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
     public void hideControlsOverlay(boolean runAnimation) {
         boolean animate = mIsUIAnimationsEnabled && M3Motion.areAnimationsEnabled(getContext());
         super.hideControlsOverlay(animate);
+
+        // Keep focus inside Leanback's VerticalGridView (so EventsOverridePlaybackFragment#onInterceptInputEvent
+        // continues receiving DPAD/BACK/seek events cleanly while controls are faded out).
+        if (ViewUtil.isTvRedesignEnabled(getContext())
+                && !isOverlayShown() && mRowsSupportFragment != null && mRowsSupportFragment.getVerticalGridView() != null
+                && !mRowsSupportFragment.getVerticalGridView().hasFocus()) {
+            mRowsSupportFragment.getVerticalGridView().requestFocus();
+        }
 
         // Do throttle. Called so many times. Rely on boxing because initial state is unknown.
         if (mIsControlsShownPreviously != null && !mIsControlsShownPreviously) {
