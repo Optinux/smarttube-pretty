@@ -26,8 +26,6 @@
     <!-- Browse fragment colors -->
     <color name="shelf_background">#161920</color>
     <color name="shelf_background_dark">#0D1315</color>
-    <color name="icon_background">#252B36</color>
-    <color name="icon_alt_background">#1F273B</color>
     <color name="player_background">#FF000000</color>
 
     <!-- Dark color scheme -->
