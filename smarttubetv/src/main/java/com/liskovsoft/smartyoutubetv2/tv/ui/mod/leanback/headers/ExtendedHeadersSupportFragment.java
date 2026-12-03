@@ -1,14 +1,19 @@
 package com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.headers;
 
+import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.View.OnLayoutChangeListener;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.leanback.app.HeadersSupportFragment;
 import androidx.leanback.widget.ItemBridgeAdapter;
 import androidx.leanback.widget.Row;
 import androidx.leanback.widget.RowHeaderPresenter;
+import androidx.leanback.widget.VerticalGridView;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.helpers.KeyHelpers;
+import com.liskovsoft.smartyoutubetv2.tv.R;
 
 public class ExtendedHeadersSupportFragment extends HeadersSupportFragment {
     public interface OnHeaderLongPressedListener {
@@ -29,6 +34,24 @@ public class ExtendedHeadersSupportFragment extends HeadersSupportFragment {
 
     public void setOnHeaderLongPressedListener(OnHeaderLongPressedListener listener) {
         mOnHeaderLongPressedListener = listener;
+    }
+
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        VerticalGridView listView = getVerticalGridView();
+        if (listView != null) {
+            listView.setClipChildren(false);
+            listView.setClipToPadding(false);
+            int safeBottomPx = view.getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_vertical);
+            if (listView.getPaddingBottom() < safeBottomPx) {
+                listView.setPaddingRelative(
+                        listView.getPaddingStart(),
+                        listView.getPaddingTop(),
+                        listView.getPaddingEnd(),
+                        safeBottomPx);
+            }
+        }
     }
 
     private final ItemBridgeAdapter.AdapterListener mCustomAdapterListener =

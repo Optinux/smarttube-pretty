@@ -138,8 +138,10 @@ class ControlBarPresenter extends Presenter {
         }
 
         int getMinChildGap(Context context) {
-            return context.getResources().getDimensionPixelSize(
+            int dimenGap = context.getResources().getDimensionPixelSize(
                     com.liskovsoft.smartyoutubetv2.tv.R.dimen.player_control_button_gap);
+            int minTvGap = Math.round(12f * context.getResources().getDisplayMetrics().density);
+            return Math.max(dimenGap, minTvGap);
         }
 
         void showControls(Presenter presenter) {

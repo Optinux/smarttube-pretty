@@ -2,7 +2,9 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.adddevice;
 
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.util.TypedValue;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -10,6 +12,7 @@ import androidx.leanback.app.GuidedStepSupportFragment;
 import androidx.leanback.widget.GuidanceStylist;
 import androidx.leanback.widget.GuidedAction;
 import androidx.leanback.widget.GuidedActionsStylist;
+import androidx.leanback.widget.VerticalGridView;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AddDevicePresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.views.AddDeviceView;
 import com.liskovsoft.smartyoutubetv2.tv.R;
@@ -36,7 +39,37 @@ public class AddDeviceFragment extends GuidedStepSupportFragment implements AddD
         super.onActivityCreated(savedInstanceState);
 
         styleGuidanceViews();
+        if (savedInstanceState == null && getActions() != null && !getActions().isEmpty()) {
+            setSelectedActionPosition(0);
+        }
         mAddDevicePresenter.onViewInitialized();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        ensureInitialActionFocus();
+    }
+
+    private void ensureInitialActionFocus() {
+        if (getGuidedActionsStylist() == null || getActions() == null || getActions().isEmpty()) {
+            return;
+        }
+        VerticalGridView actionsGrid = getGuidedActionsStylist().getActionsGridView();
+        if (actionsGrid == null) {
+            return;
+        }
+        if (getSelectedActionPosition() < 0) {
+            setSelectedActionPosition(0);
+        }
+        actionsGrid.post(() -> {
+            if (!isAdded() || actionsGrid.getFocusedChild() != null) {
+                return;
+            }
+            int pos = Math.max(0, Math.min(getSelectedActionPosition(), getActions().size() - 1));
+            actionsGrid.setSelectedPosition(pos);
+            actionsGrid.requestFocus();
+        });
     }
 
     @Override
@@ -49,22 +82,36 @@ public class AddDeviceFragment extends GuidedStepSupportFragment implements AddD
             return;
         }
 
+        float density = getResources().getDisplayMetrics().density;
+        int safeHorizontal = getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_horizontal);
+        int safeVertical = getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_vertical);
+        int innerGap = Math.round(32 * density);
+
         TextView titleView = getGuidanceStylist().getTitleView();
         if (titleView != null) {
             titleView.setTextColor(ViewUtil.getThemeColor(
                     getContext(), R.attr.m3OnSurface, R.color.m3_on_surface));
             titleView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
         }
 
         TextView descriptionView = getGuidanceStylist().getDescriptionView();
         if (descriptionView != null) {
-            descriptionView.setTextColor(ViewUtil.getThemeColor(
-                    getContext(), R.attr.m3OnSurfaceVariant, R.color.m3_on_surface_variant));
+            descriptionView.setTextColor(ViewUtil.getTvOnSurfaceVariantColor(getContext()));
             descriptionView.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+            descriptionView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         }
 
         if (getView() != null) {
             View root = getView();
+            View guidanceContainer = root.findViewById(R.id.guidance_container);
+            if (guidanceContainer != null) {
+                guidanceContainer.setPaddingRelative(safeHorizontal, safeVertical, innerGap, safeVertical);
+                if (guidanceContainer instanceof ViewGroup) {
+                    ((ViewGroup) guidanceContainer).setClipToPadding(false);
+                    ((ViewGroup) guidanceContainer).setClipChildren(false);
+                }
+            }
             View bg = root.findViewById(R.id.guidedstep_background);
             if (bg != null) {
                 bg.setBackgroundColor(ViewUtil.getThemeColor(
@@ -75,7 +122,17 @@ public class AddDeviceFragment extends GuidedStepSupportFragment implements AddD
                 actionsBg.setBackgroundColor(ViewUtil.getThemeColor(
                         getContext(), R.attr.m3SurfaceContainerLow, R.color.m3_grey_surface_container_low));
             }
-            M3Motion.animateEnter(root, 0f, 12f * getResources().getDisplayMetrics().density);
+            M3Motion.animateEnter(root, 0f, 12f * density);
+        }
+
+        VerticalGridView actionsGrid = getGuidedActionsStylist() != null
+                ? getGuidedActionsStylist().getActionsGridView()
+                : null;
+        if (actionsGrid != null) {
+            int actionStart = Math.round(20 * density);
+            actionsGrid.setPaddingRelative(actionStart, safeVertical, safeHorizontal, safeVertical);
+            actionsGrid.setClipToPadding(false);
+            actionsGrid.setClipChildren(false);
         }
     }
 
@@ -91,12 +148,20 @@ public class AddDeviceFragment extends GuidedStepSupportFragment implements AddD
     }
 
     private void setTitle(String userCode) {
-        getGuidanceStylist().getTitleView().setText(userCode);
+        if (getGuidanceStylist() == null) {
+            return;
+        }
+        TextView titleView = getGuidanceStylist().getTitleView();
+        if (titleView != null) {
+            titleView.setText(userCode);
+        }
     }
 
     @Override
     public void close() {
-        getActivity().finish();
+        if (getActivity() != null) {
+            getActivity().finish();
+        }
     }
 
     @Override

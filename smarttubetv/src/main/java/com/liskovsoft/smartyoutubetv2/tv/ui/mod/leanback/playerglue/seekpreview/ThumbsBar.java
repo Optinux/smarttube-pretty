@@ -298,8 +298,14 @@ public class ThumbsBar extends LinearLayout {
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
+        if (getChildCount() == 0) {
+            return;
+        }
         int heroIndex = getHeroIndex();
         View heroView = getChildAt(heroIndex);
+        if (heroView == null) {
+            return;
+        }
         int heroLeft = getWidth() / 2 - heroView.getMeasuredWidth() / 2;
         int heroRight = getWidth() / 2 + heroView.getMeasuredWidth() / 2;
         heroView.layout(heroLeft, getPaddingTop(), heroRight,

@@ -3,6 +3,7 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.widgets.time;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.view.View;
@@ -41,6 +42,9 @@ public class EndingTimeView extends TextView implements TickleListener, OnDataCh
     }
 
     private void init() {
+        if (Build.VERSION.SDK_INT >= 21) {
+            setFontFeatureSettings("tnum");
+        }
         mTickleManager = TickleManager.instance();
         mPlayerData = PlayerData.instance(getContext());
         updateListener();

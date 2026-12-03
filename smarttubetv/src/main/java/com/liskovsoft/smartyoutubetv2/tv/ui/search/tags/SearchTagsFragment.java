@@ -217,9 +217,10 @@ public class SearchTagsFragment extends SearchTagsFragmentBase {
     protected void focusOnResults() {
         if (mSearchData.isFocusOnResultsEnabled() && !TextUtils.isEmpty(mNewQuery)) {
             super.focusOnResults();
-            if (getRowsSupportFragment() != null) {
+            int resultsIndex = findResultsIndex();
+            if (getRowsSupportFragment() != null && resultsIndex >= 0) {
                 // Move selection to the videos (second row)
-                getRowsSupportFragment().setSelectedPosition(findResultsIndex(), M3Motion.areAnimationsEnabled(getContext()));
+                getRowsSupportFragment().setSelectedPosition(resultsIndex, M3Motion.areAnimationsEnabled(getContext()));
             }
         }
     }
@@ -372,6 +373,7 @@ public class SearchTagsFragment extends SearchTagsFragmentBase {
         if (getRowsSupportFragment() != null) {
             M3Motion.animateInitialVisibleChildren(getRowsSupportFragment().getVerticalGridView());
         }
+        syncSearchBarNextFocusDown();
     }
 
     private void loadSearchResult(String searchQuery) {

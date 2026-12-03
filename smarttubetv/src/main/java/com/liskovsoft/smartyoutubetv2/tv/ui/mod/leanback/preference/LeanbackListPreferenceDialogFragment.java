@@ -19,9 +19,11 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.preference;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -171,7 +173,9 @@ public class LeanbackListPreferenceDialogFragment extends LeanbackPreferenceDial
         final CharSequence title = mDialogTitle;
         if (!TextUtils.isEmpty(title)) {
             final TextView titleView = (TextView) view.findViewById(androidx.leanback.preference.R.id.decor_title);
-            titleView.setText(title);
+            if (titleView != null) {
+                titleView.setText(title);
+            }
         }
 
         final CharSequence message = mDialogMessage;
@@ -183,37 +187,40 @@ public class LeanbackListPreferenceDialogFragment extends LeanbackPreferenceDial
             //messageView.setMovementMethod(LinkMovementMethod.getInstance()); // allow to move if no links in desc
             //messageView.setLinksClickable(true); // NOTE: don't prevent click actions
 
-            messageView.setFocusable(true);
-            messageView.setVisibility(View.VISIBLE);
-            messageView.setText(message);
+            if (messageView != null) {
+                messageView.setFocusable(true);
+                messageView.setVisibility(View.VISIBLE);
+                messageView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+                messageView.setTextColor(ViewUtil.getThemeColor(
+                        messageView.getContext(),
+                        com.liskovsoft.smartyoutubetv2.tv.R.attr.m3OnSurface,
+                        com.liskovsoft.smartyoutubetv2.tv.R.color.m3_on_surface));
+                messageView.setLinkTextColor(ViewUtil.getThemeColor(
+                        messageView.getContext(),
+                        com.liskovsoft.smartyoutubetv2.tv.R.attr.m3Primary,
+                        com.liskovsoft.smartyoutubetv2.tv.R.color.m3_grey_primary));
+                messageView.setText(message);
 
-            LinkifyCompat.addLinks(messageView, LinkifyCompat.WEB_URLS | LinkifyCompat.TIME_CODES, new LinkifyClickHandler() {
-                private final Context context = messageView.getContext();
+                LinkifyCompat.addLinks(messageView, LinkifyCompat.WEB_URLS | LinkifyCompat.TIME_CODES, new LinkifyClickHandler() {
+                    private final Context context = messageView.getContext();
 
-                @Override
-                public void onUrlClick(String link) {
-                    // Can't handle all intents internally (e.g. channel url)
-                    //Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(link));
-                    //intent.setClass(context, SplashActivity.class);
-                    //
-                    //if (intent.resolveActivity(context.getPackageManager()) != null) {
-                    //    context.startActivity(intent);
-                    //} else {
-                    //    Utils.showMultiChooser(context, Uri.parse(link));
-                    //}
+                    @Override
+                    public void onUrlClick(String link) {
+                        Utils.openUrlInternally(context, Uri.parse(link));
+                    }
 
-                    Utils.openUrlInternally(context, Uri.parse(link));
-                }
-
-                @Override
-                public void onTimeClick(String timeCode) {
-                    PlaybackPresenter.instance(context).setPosition(timeCode);
-                }
-            });
+                    @Override
+                    public void onTimeClick(String timeCode) {
+                        PlaybackPresenter.instance(context).setPosition(timeCode);
+                    }
+                });
+            }
 
             // Modified. Remove other views.
             ViewGroup parent = (ViewGroup) verticalGridView.getParent();
-            parent.removeView(verticalGridView);
+            if (parent != null) {
+                parent.removeView(verticalGridView);
+            }
         }
 
         View parentView = getParentFragment() != null ? getParentFragment().getView() : null;
@@ -257,11 +264,13 @@ public class LeanbackListPreferenceDialogFragment extends LeanbackPreferenceDial
         @NonNull
         @Override
         public ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
-            final LayoutInflater inflater = LayoutInflater.from(parent.getContext());
+            Context context = parent.getContext();
+            final LayoutInflater inflater = LayoutInflater.from(context);
             final View view = inflater.inflate(androidx.leanback.preference.R.layout.leanback_list_preference_item_single,
                     parent, false);
             ViewHolder holder = new ViewHolder(view, this);
-            applyDynamicButtonTint(parent.getContext(), holder.getWidgetView());
+            applyDynamicButtonTint(context, holder.getWidgetView());
+            applyListItemTitleStyle(context, holder.getTitleView());
             return holder;
         }
 
@@ -284,7 +293,7 @@ public class LeanbackListPreferenceDialogFragment extends LeanbackPreferenceDial
             }
             final CharSequence entry = mEntryValues[index];
             final ListPreference preference = (ListPreference) getPreference();
-            if (index >= 0) {
+            if (index >= 0 && preference != null) {
                 String value = mEntryValues[index].toString();
                 if (preference.callChangeListener(value)) {
                     preference.setValue(value);
@@ -292,7 +301,9 @@ public class LeanbackListPreferenceDialogFragment extends LeanbackPreferenceDial
                 }
             }
 
-            getFragmentManager().popBackStack();
+            if (getFragmentManager() != null) {
+                getFragmentManager().popBackStack();
+            }
             notifyDataSetChanged();
         }
     }
@@ -314,11 +325,13 @@ public class LeanbackListPreferenceDialogFragment extends LeanbackPreferenceDial
         @NonNull
         @Override
         public ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
-            final LayoutInflater inflater = LayoutInflater.from(parent.getContext());
+            Context context = parent.getContext();
+            final LayoutInflater inflater = LayoutInflater.from(context);
             final View view = inflater.inflate(androidx.leanback.preference.R.layout.leanback_list_preference_item_multi, parent,
                     false);
             ViewHolder holder = new ViewHolder(view, this);
-            applyDynamicButtonTint(parent.getContext(), holder.getWidgetView());
+            applyDynamicButtonTint(context, holder.getWidgetView());
+            applyListItemTitleStyle(context, holder.getTitleView());
             return holder;
         }
 
@@ -366,6 +379,18 @@ public class LeanbackListPreferenceDialogFragment extends LeanbackPreferenceDial
         }
     }
 
+    protected static void applyListItemTitleStyle(Context context, @Nullable TextView titleView) {
+        if (context == null || titleView == null) {
+            return;
+        }
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        titleView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        titleView.setTextColor(ViewUtil.getThemeColor(
+                context,
+                com.liskovsoft.smartyoutubetv2.tv.R.attr.m3OnSurface,
+                com.liskovsoft.smartyoutubetv2.tv.R.color.m3_on_surface));
+    }
+
     protected static void applyDynamicButtonTint(Context context, Checkable widgetView) {
         if (context == null || !(widgetView instanceof CompoundButton)) {
             return;
@@ -374,10 +399,7 @@ public class LeanbackListPreferenceDialogFragment extends LeanbackPreferenceDial
                 context,
                 com.liskovsoft.smartyoutubetv2.tv.R.attr.m3Primary,
                 com.liskovsoft.smartyoutubetv2.tv.R.color.m3_grey_primary);
-        int onSurfaceVariant = ViewUtil.getThemeColor(
-                context,
-                com.liskovsoft.smartyoutubetv2.tv.R.attr.m3OnSurfaceVariant,
-                com.liskovsoft.smartyoutubetv2.tv.R.color.m3_on_surface_variant);
+        int onSurfaceVariant = ViewUtil.getTvOnSurfaceVariantColor(context);
         ColorStateList tint = new ColorStateList(
                 new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
                 new int[]{primary, onSurfaceVariant});

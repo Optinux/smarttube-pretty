@@ -42,7 +42,9 @@ public class ChatPreferenceDialogFragment extends LeanbackPreferenceDialogFragme
 
         if (savedInstanceState == null) {
             final DialogPreference preference = getPreference();
-            mDialogTitle = preference.getDialogTitle();
+            if (preference != null) {
+                mDialogTitle = preference.getDialogTitle();
+            }
         }
     }
 
@@ -55,7 +57,9 @@ public class ChatPreferenceDialogFragment extends LeanbackPreferenceDialogFragme
         final CharSequence title = mDialogTitle;
         if (!TextUtils.isEmpty(title)) {
             final TextView titleView = (TextView) view.findViewById(R.id.decor_title);
-            titleView.setText(title);
+            if (titleView != null) {
+                titleView.setText(title);
+            }
         }
 
         MessagesList messagesList = (MessagesList) view.findViewById(R.id.messagesList);

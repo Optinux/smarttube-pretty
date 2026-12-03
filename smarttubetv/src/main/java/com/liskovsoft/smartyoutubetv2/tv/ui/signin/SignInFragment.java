@@ -5,7 +5,9 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.util.TypedValue;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
@@ -15,6 +17,7 @@ import androidx.leanback.app.GuidedStepSupportFragment;
 import androidx.leanback.widget.GuidanceStylist;
 import androidx.leanback.widget.GuidedAction;
 import androidx.leanback.widget.GuidedActionsStylist;
+import androidx.leanback.widget.VerticalGridView;
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.DataSource;
 import com.bumptech.glide.load.engine.GlideException;
@@ -51,7 +54,37 @@ public class SignInFragment extends GuidedStepSupportFragment implements SignInV
         super.onActivityCreated(savedInstanceState);
 
         styleGuidanceViews();
+        if (savedInstanceState == null && getActions() != null && !getActions().isEmpty()) {
+            setSelectedActionPosition(0);
+        }
         mSignInPresenter.onViewInitialized();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        ensureInitialActionFocus();
+    }
+
+    private void ensureInitialActionFocus() {
+        if (getGuidedActionsStylist() == null || getActions() == null || getActions().isEmpty()) {
+            return;
+        }
+        VerticalGridView actionsGrid = getGuidedActionsStylist().getActionsGridView();
+        if (actionsGrid == null) {
+            return;
+        }
+        if (getSelectedActionPosition() < 0) {
+            setSelectedActionPosition(0);
+        }
+        actionsGrid.post(() -> {
+            if (!isAdded() || actionsGrid.getFocusedChild() != null) {
+                return;
+            }
+            int pos = Math.max(0, Math.min(getSelectedActionPosition(), getActions().size() - 1));
+            actionsGrid.setSelectedPosition(pos);
+            actionsGrid.requestFocus();
+        });
     }
 
     @Override
@@ -64,23 +97,28 @@ public class SignInFragment extends GuidedStepSupportFragment implements SignInV
             return;
         }
 
+        float density = getResources().getDisplayMetrics().density;
+        int safeHorizontal = getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_horizontal);
+        int safeVertical = getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_vertical);
+        int innerGap = Math.round(32 * density);
+
         TextView titleView = getGuidanceStylist().getTitleView();
         if (titleView != null) {
             titleView.setTextColor(ViewUtil.getThemeColor(
                     getContext(), R.attr.m3OnSurface, R.color.m3_on_surface));
             titleView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
         }
 
         TextView descriptionView = getGuidanceStylist().getDescriptionView();
         if (descriptionView != null) {
-            descriptionView.setTextColor(ViewUtil.getThemeColor(
-                    getContext(), R.attr.m3OnSurfaceVariant, R.color.m3_on_surface_variant));
+            descriptionView.setTextColor(ViewUtil.getTvOnSurfaceVariantColor(getContext()));
             descriptionView.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+            descriptionView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         }
 
         ImageView iconView = getGuidanceStylist().getIconView();
         if (iconView != null) {
-            float density = getResources().getDisplayMetrics().density;
             float radiusPx = getResources().getDimension(R.dimen.m3_card_large_corner_radius);
             int padPx = Math.round(14 * density);
             int outlineColor = ViewUtil.getThemeColor(
@@ -93,6 +131,14 @@ public class SignInFragment extends GuidedStepSupportFragment implements SignInV
 
         if (getView() != null) {
             View root = getView();
+            View guidanceContainer = root.findViewById(R.id.guidance_container);
+            if (guidanceContainer != null) {
+                guidanceContainer.setPaddingRelative(safeHorizontal, safeVertical, innerGap, safeVertical);
+                if (guidanceContainer instanceof ViewGroup) {
+                    ((ViewGroup) guidanceContainer).setClipToPadding(false);
+                    ((ViewGroup) guidanceContainer).setClipChildren(false);
+                }
+            }
             View bg = root.findViewById(R.id.guidedstep_background);
             if (bg != null) {
                 bg.setBackgroundColor(ViewUtil.getThemeColor(
@@ -103,7 +149,17 @@ public class SignInFragment extends GuidedStepSupportFragment implements SignInV
                 actionsBg.setBackgroundColor(ViewUtil.getThemeColor(
                         getContext(), R.attr.m3SurfaceContainerLow, R.color.m3_grey_surface_container_low));
             }
-            M3Motion.animateEnter(root, 0f, 12f * getResources().getDisplayMetrics().density);
+            M3Motion.animateEnter(root, 0f, 12f * density);
+        }
+
+        VerticalGridView actionsGrid = getGuidedActionsStylist() != null
+                ? getGuidedActionsStylist().getActionsGridView()
+                : null;
+        if (actionsGrid != null) {
+            int actionStart = Math.round(20 * density);
+            actionsGrid.setPaddingRelative(actionStart, safeVertical, safeHorizontal, safeVertical);
+            actionsGrid.setClipToPadding(false);
+            actionsGrid.setClipChildren(false);
         }
     }
 
@@ -124,25 +180,31 @@ public class SignInFragment extends GuidedStepSupportFragment implements SignInV
     }
 
     private void setTitle(String userCode, String signInUrl, String fullSignInUrl) {
-        if (getContext() == null || TextUtils.isEmpty(userCode)) {
+        if (getContext() == null || getGuidanceStylist() == null || TextUtils.isEmpty(userCode)) {
             return;
         }
 
-        getGuidanceStylist().getTitleView().setText(userCode);
+        TextView titleView = getGuidanceStylist().getTitleView();
+        if (titleView != null) {
+            titleView.setText(userCode);
+        }
 
         mFullSignInUrl = fullSignInUrl != null ? fullSignInUrl : signInUrl;
 
-        Glide.with(getContext())
-                .load(Utils.toQrCodeLink(mFullSignInUrl))
-                .placeholder(R.drawable.activate_account_qrcode)
-                .apply(ViewUtil.glideOptions())
-                .error(R.drawable.activate_account_qrcode)
-                .listener(mErrorListener)
-                .transition(ViewUtil.glideCrossFade(getContext()))
-                .into(getGuidanceStylist().getIconView());
+        ImageView iconView = getGuidanceStylist().getIconView();
+        if (iconView != null) {
+            Glide.with(getContext())
+                    .load(Utils.toQrCodeLink(mFullSignInUrl))
+                    .placeholder(R.drawable.activate_account_qrcode)
+                    .apply(ViewUtil.glideOptions())
+                    .error(R.drawable.activate_account_qrcode)
+                    .listener(mErrorListener)
+                    .transition(ViewUtil.glideCrossFade(getContext()))
+                    .into(iconView);
+        }
 
         String description = getString(R.string.signin_view_description, signInUrl);
-        int start = description.indexOf(signInUrl);
+        int start = signInUrl != null ? description.indexOf(signInUrl) : -1;
         CharSequence coloredDescription = description;
         if (start >= 0) {
             int end = start + signInUrl.length();
@@ -151,7 +213,10 @@ public class SignInFragment extends GuidedStepSupportFragment implements SignInV
             coloredDescription = Utils.color(description, accentColor, start, end);
         }
 
-        getGuidanceStylist().getDescriptionView().setText(coloredDescription);
+        TextView descView = getGuidanceStylist().getDescriptionView();
+        if (descView != null) {
+            descView.setText(coloredDescription);
+        }
     }
 
     @Override
@@ -166,7 +231,10 @@ public class SignInFragment extends GuidedStepSupportFragment implements SignInV
     public GuidanceStylist.Guidance onCreateGuidance(@NonNull Bundle savedInstanceState) {
         String title = getString(R.string.signin_view_title);
         String description = getString(R.string.signin_view_description, "");
-        return new GuidanceStylist.Guidance(title, description, "", ContextCompat.getDrawable(getContext(), R.drawable.activate_account_qrcode));
+        Drawable icon = getContext() != null
+                ? ContextCompat.getDrawable(getContext(), R.drawable.activate_account_qrcode)
+                : null;
+        return new GuidanceStylist.Guidance(title, description, "", icon);
     }
 
     @Override

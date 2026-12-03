@@ -4,16 +4,20 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Color;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
-import android.text.Editable;
-import android.text.TextWatcher;
+import android.text.TextUtils;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.View.OnFocusChangeListener;
 import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.TextView;
 
 import androidx.leanback.widget.Row;
 import androidx.leanback.widget.RowPresenter;
@@ -60,6 +64,12 @@ public class ChannelHeaderPresenter extends RowPresenter {
         boolean onSearchSubmit(String query);
         void onSearchSettingsClicked();
         String getChannelTitle();
+        default String getChannelName() {
+            return getChannelTitle();
+        }
+        default String getChannelMetadata() {
+            return null;
+        }
     }
 
     public static class ChannelHeaderCallback extends Row implements ChannelHeaderProvider {
@@ -111,39 +121,40 @@ public class ChannelHeaderPresenter extends RowPresenter {
         int orbFocusedBg = ViewUtil.getThemeColor(context, R.attr.m3OrbFocusedBackground, R.color.m3_grey_primary_container);
         int orbIconColor = ViewUtil.getThemeColor(context, R.attr.m3OrbIconColor, R.color.m3_on_surface);
         int orbStrokeColor = ViewUtil.getThemeColor(context, R.attr.m3Outline, R.color.m3_grey_outline);
-        SearchOrbView.Colors orbColors = new SearchOrbView.Colors(orbBg, orbFocusedBg, orbIconColor);
-        searchOrbView.setOrbColors(orbColors);
-        searchOrbView.setFocusedStrokeColor(orbStrokeColor);
-        searchSettingsOrbView.setOrbColors(orbColors);
-        searchSettingsOrbView.setFocusedStrokeColor(orbStrokeColor);
-        speechOrbView.setNotListeningOrbColors(orbColors);
-        speechOrbView.setFocusedStrokeColor(orbStrokeColor);
-        speechOrbView.showNotListening();
+        int outlineVariant = ViewUtil.getThemeColor(context, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
+        int focusStrokePx = ViewUtil.getTvFocusStrokePx(context);
+        int hairlineStrokePx = context.getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
+
+        styleSearchOrb(searchOrbView, orbBg, orbFocusedBg, orbIconColor, orbStrokeColor, focusStrokePx, false);
+        styleSearchOrb(searchSettingsOrbView, orbBg, orbFocusedBg, orbIconColor, orbStrokeColor, focusStrokePx, false);
+        styleSearchOrb(speechOrbView, orbBg, orbFocusedBg, orbIconColor, orbStrokeColor, focusStrokePx, true);
 
         int surfaceHigh = ViewUtil.getThemeColor(context, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
         int surfaceHighest = ViewUtil.getThemeColor(context, R.attr.m3SurfaceContainerHighest, R.color.m3_grey_surface_container_highest);
         int onSurface = ViewUtil.getThemeColor(context, R.attr.m3OnSurface, R.color.m3_on_surface);
-        int onSurfaceVariant = ViewUtil.getThemeColor(context, R.attr.m3OnSurfaceVariant, R.color.m3_on_surface_variant);
+        int tvOnSurfaceVariant = ViewUtil.getTvOnSurfaceVariantColor(context);
         float pillRadius = context.getResources().getDimension(R.dimen.m3_pill_corner_radius);
-        int focusStrokePx = context.getResources().getDimensionPixelSize(R.dimen.m3_focus_stroke_width);
+        float density = context.getResources().getDisplayMetrics().density;
+
+        if (header instanceof ViewGroup) {
+            ((ViewGroup) header).setClipChildren(false);
+            ((ViewGroup) header).setClipToPadding(false);
+        }
+        searchBar.setClipChildren(false);
+        searchBar.setClipToPadding(false);
+
         if (searchTextEditor != null) {
+            searchTextEditor.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             searchTextEditor.setTextColor(onSurface);
-            searchTextEditor.setHintTextColor(onSurfaceVariant);
+            searchTextEditor.setHintTextColor(tvOnSurfaceVariant);
         }
         if (searchBarItems != null) {
-            boolean initiallyFocused = searchTextEditor.hasFocus();
-            M3Motion.cancelFocusAnimations(searchBarItems);
-            M3Motion.applyCardFocusTransition(
-                    searchBarItems,
-                    initiallyFocused,
-                    initiallyFocused ? surfaceHigh : surfaceHighest,
-                    initiallyFocused ? surfaceHighest : surfaceHigh,
-                    0,
-                    orbStrokeColor,
-                    initiallyFocused ? 0 : focusStrokePx,
-                    initiallyFocused ? focusStrokePx : 0,
-                    pillRadius,
-                    null);
+            int pillHeight = Math.round(52 * density);
+            ViewUtil.setDimensions(searchBarItems, ViewGroup.LayoutParams.MATCH_PARENT, pillHeight);
+            searchBarItems.setMinimumHeight(pillHeight);
+            boolean initiallyFocused = searchTextEditor != null && searchTextEditor.hasFocus();
+            applySearchPillState(searchBarItems, initiallyFocused, surfaceHigh, surfaceHighest,
+                    orbStrokeColor, outlineVariant, focusStrokePx, hairlineStrokePx, pillRadius, false);
         }
 
         // Default recognizer. Used when there's no speech callbacks specified.
@@ -157,18 +168,8 @@ public class ChannelHeaderPresenter extends RowPresenter {
             Log.d(TAG, "on search field focused");
 
             if (searchBarItems != null) {
-                M3Motion.applyCardFocusTransition(
-                        searchBarItems,
-                        focused,
-                        focused ? surfaceHigh : surfaceHighest,
-                        focused ? surfaceHighest : surfaceHigh,
-                        focused ? 0 : orbStrokeColor,
-                        focused ? orbStrokeColor : 0,
-                        focused ? 0 : focusStrokePx,
-                        focused ? focusStrokePx : 0,
-                        pillRadius,
-                        null);
-                M3Motion.animateFocusScale(searchBarItems, focused, M3Motion.FOCUS_SCALE_SUBTLE);
+                applySearchPillState(searchBarItems, focused, surfaceHigh, surfaceHighest,
+                        orbStrokeColor, outlineVariant, focusStrokePx, hairlineStrokePx, pillRadius, true);
             }
 
             if (mIsKeyboardAutoShowEnabled && focused) {
@@ -180,28 +181,132 @@ public class ChannelHeaderPresenter extends RowPresenter {
             KeyHelpers.fixEnterKey(searchTextEditor);
         }
 
-        searchOrbView.setOnFocusChangeListener((v, focused) -> {
+        chainFocusListener(searchOrbView, (v, focused) -> {
             if (focused) {
                 Helpers.hideKeyboard(context, v);
             }
         });
 
-        searchSettingsOrbView.setOnFocusChangeListener((v, focused) -> {
+        chainFocusListener(searchSettingsOrbView, (v, focused) -> {
             if (focused) {
                 Helpers.hideKeyboard(context, v);
             }
         });
 
-        OnFocusChangeListener previousListener = speechOrbView.getOnFocusChangeListener();
-        speechOrbView.setOnFocusChangeListener((v, focused) -> {
+        chainFocusListener(speechOrbView, (v, focused) -> {
             if (!focused) {
                 stopSpeechService(context);
             }
+        });
+    }
 
-            // Fix: Enable edit field dynamic style: white/grey, listening/non listening
-            if (previousListener != null) {
-                previousListener.onFocusChange(v, focused);
+    /**
+     * Applies unified M3 pill surface, 3dp m3Outline focus border, and subtle scale to a SearchBar input container.
+     */
+    public static void applySearchPillState(
+            View searchBarItems,
+            boolean focused,
+            int surfaceHigh,
+            int surfaceHighest,
+            int outlineColor,
+            int outlineVariantColor,
+            int focusStrokePx,
+            int hairlineStrokePx,
+            float pillRadius,
+            boolean animate) {
+        if (searchBarItems == null) {
+            return;
+        }
+        if (!animate) {
+            M3Motion.cancelFocusAnimations(searchBarItems);
+        }
+        M3Motion.applyCardFocusTransition(
+                searchBarItems,
+                focused,
+                focused ? surfaceHigh : surfaceHighest,
+                focused ? surfaceHighest : surfaceHigh,
+                focused ? outlineVariantColor : outlineColor,
+                focused ? outlineColor : outlineVariantColor,
+                focused ? hairlineStrokePx : focusStrokePx,
+                focused ? focusStrokePx : hairlineStrokePx,
+                pillRadius,
+                null);
+        M3Motion.animateFocusScale(searchBarItems, focused, M3Motion.FOCUS_SCALE_SUBTLE);
+    }
+
+    /**
+     * Configures a SearchOrbView / SpeechOrbView as a 48dp M3 tonal target with a 3dp m3Outline focus ring.
+     */
+    public static void styleSearchOrb(
+            SearchOrbView orb,
+            int orbBg,
+            int orbFocusedBg,
+            int orbIconColor,
+            int outlineColor,
+            int focusStrokePx,
+            boolean isSpeechOrb) {
+        if (orb == null) {
+            return;
+        }
+        Context context = orb.getContext();
+        float density = context.getResources().getDisplayMetrics().density;
+        int targetSize = Math.round(48 * density);
+        int iconSize = Math.round(22 * density);
+
+        orb.setMinimumWidth(targetSize);
+        orb.setMinimumHeight(targetSize);
+        orb.setClipChildren(false);
+        orb.setClipToPadding(false);
+
+        View orbCircle = orb.findViewById(androidx.leanback.R.id.search_orb);
+        if (orbCircle != null) {
+            ViewUtil.setDimensions(orbCircle, targetSize, targetSize);
+        }
+        ImageView iconView = orb.findViewById(androidx.leanback.R.id.icon);
+        if (iconView != null) {
+            ViewUtil.setDimensions(iconView, iconSize, iconSize);
+            iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        }
+
+        SearchOrbView.Colors orbColors = new SearchOrbView.Colors(orbBg, orbFocusedBg, orbIconColor);
+        if (isSpeechOrb && orb instanceof SpeechOrbView) {
+            ((SpeechOrbView) orb).setNotListeningOrbColors(orbColors);
+            ((SpeechOrbView) orb).showNotListening();
+        } else {
+            orb.setOrbColors(orbColors);
+        }
+        orb.setFocusedStrokeColor(outlineColor);
+        applyOrbFocusRing(orb, orb.hasFocus(), outlineColor, focusStrokePx);
+
+        chainFocusListener(orb, (v, focused) -> applyOrbFocusRing(orb, focused, outlineColor, focusStrokePx));
+        M3Motion.attachPressFeedback(orb, M3Motion.FOCUS_SCALE_ICON);
+    }
+
+    private static void applyOrbFocusRing(SearchOrbView orb, boolean focused, int outlineColor, int focusStrokePx) {
+        if (!focused) {
+            orb.setForeground(null);
+            return;
+        }
+        GradientDrawable ring = new GradientDrawable();
+        ring.setShape(GradientDrawable.OVAL);
+        ring.setColor(Color.TRANSPARENT);
+        ring.setStroke(focusStrokePx, outlineColor);
+        orb.setForeground(ring);
+    }
+
+    /**
+     * Attaches an additional focus listener without clobbering any existing listener on the view.
+     */
+    public static void chainFocusListener(View view, OnFocusChangeListener extra) {
+        if (view == null || extra == null) {
+            return;
+        }
+        OnFocusChangeListener prev = view.getOnFocusChangeListener();
+        view.setOnFocusChangeListener((v, hasFocus) -> {
+            if (prev != null) {
+                prev.onFocusChange(v, hasFocus);
             }
+            extra.onFocusChange(v, hasFocus);
         });
     }
 
@@ -212,12 +317,12 @@ public class ChannelHeaderPresenter extends RowPresenter {
         ChannelHeaderProvider provider = (ChannelHeaderProvider) item;
         SearchBar searchBar = vh.view.findViewById(R.id.lb_search_bar);
         Context context = searchBar.getContext();
+        bindHeaderText(vh.view, provider.getChannelName(), provider.getChannelMetadata());
         SearchOrbView searchOrbView = searchBar.findViewById(R.id.lb_search_bar_search_orb);
         SpeechOrbView speechOrbView = searchBar.findViewById(R.id.lb_search_bar_speech_orb);
         SearchEditText searchTextEditor = searchBar.findViewById(R.id.lb_search_text_editor);
         SearchOrbView searchSettingsOrbView = searchBar.findViewById(R.id.search_settings_orb);
-        String channelName = provider.getChannelTitle();
-        searchBar.setTitle(channelName != null ? channelName : context.getString(R.string.content_type_channel));
+        searchBar.setTitle(context.getString(R.string.lb_search_bar_hint));
         switch (SearchData.instance(context).getSpeechRecognizerType()) {
             case SearchData.SPEECH_RECOGNIZER_SYSTEM:
                 // NOP
@@ -253,22 +358,6 @@ public class ChannelHeaderPresenter extends RowPresenter {
                 if (BuildConfig.DEBUG) Log.v(TAG, String.format("onKeyboardDismiss %s", query));
                 // MOD: don't focus on results row after hiding keyboard
                 //queryComplete();
-            }
-        });
-        searchTextEditor.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-                // NOP
-            }
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-                // NOP
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {
-                //Utils.enableScreensaver(getActivity(), true);
             }
         });
         searchOrbView.setOnOrbClickedListener(v -> submitQuery(provider, getSearchBarText(searchTextEditor)));
@@ -479,6 +568,44 @@ public class ChannelHeaderPresenter extends RowPresenter {
         mSearchBar.setSearchQuery(query);
         if (submit) {
             submitQuery(provider, query);
+        }
+    }
+
+    /**
+     * Populates the 24sp channel title and 14sp metadata strip inside the channel header.
+     */
+    public static void bindHeaderText(View headerView, String channelName, String channelMetadata) {
+        if (headerView == null) {
+            return;
+        }
+        Context context = headerView.getContext();
+        View infoContainer = headerView.findViewById(R.id.channel_header_info);
+        TextView titleView = headerView.findViewById(R.id.channel_header_title);
+        TextView metaView = headerView.findViewById(R.id.channel_header_metadata);
+
+        boolean hasName = !TextUtils.isEmpty(channelName);
+        boolean hasMeta = !TextUtils.isEmpty(channelMetadata);
+
+        if (titleView != null) {
+            titleView.setTextColor(ViewUtil.getThemeColor(context, R.attr.m3OnSurface, R.color.m3_on_surface));
+            if (hasName) {
+                titleView.setText(channelName);
+                titleView.setVisibility(View.VISIBLE);
+            } else {
+                titleView.setVisibility(View.GONE);
+            }
+        }
+        if (metaView != null) {
+            metaView.setTextColor(ViewUtil.getTvOnSurfaceVariantColor(context));
+            if (hasMeta) {
+                metaView.setText(channelMetadata);
+                metaView.setVisibility(View.VISIBLE);
+            } else {
+                metaView.setVisibility(View.GONE);
+            }
+        }
+        if (infoContainer != null) {
+            infoContainer.setVisibility((hasName || hasMeta) ? View.VISIBLE : View.GONE);
         }
     }
 

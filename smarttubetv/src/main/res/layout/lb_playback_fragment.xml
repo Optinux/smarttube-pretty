@@ -6,6 +6,8 @@
         xmlns:app="http://schemas.android.com/apk/res-auto"
         xmlns:tools="http://schemas.android.com/tools"
         android:id="@+id/playback_fragment_root"
+        android:focusable="true"
+        android:descendantFocusability="afterDescendants"
         android:transitionGroup="false"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -35,7 +37,11 @@
         android:id="@+id/live_chat_wrapper"
         android:layout_width="300dp"
         android:layout_height="match_parent"
-        android:layout_gravity="right">
+        android:layout_gravity="end"
+        android:layout_marginEnd="@dimen/tv_safe_margin_horizontal_min"
+        android:paddingTop="@dimen/tv_safe_margin_vertical"
+        android:paddingBottom="@dimen/tv_safe_margin_vertical"
+        android:clipToPadding="false">
         <com.liskovsoft.smartyoutubetv2.tv.ui.widgets.chat.LiveChatView
             android:id="@+id/live_chat"
             android:layout_width="match_parent"
@@ -60,9 +66,10 @@
         android:orientation="vertical"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="top|right"
-        android:gravity="right"
-        android:padding="10dp">
+        android:layout_gravity="top|end"
+        android:layout_marginTop="@dimen/tv_safe_margin_vertical"
+        android:layout_marginEnd="@dimen/tv_safe_margin_horizontal_min"
+        android:gravity="end">
         <!-- Global clock -->
         <com.liskovsoft.smartyoutubetv2.tv.ui.widgets.time.DateTimeView
             android:id="@+id/global_time"
@@ -71,6 +78,7 @@
             android:textSize="20sp"
             android:visibility="gone"
             android:fontFamily="sans-serif-medium"
+            android:fontFeatureSettings="tnum"
             android:textColor="?attr/m3OnSurface"
             android:shadowColor="#80000000"
             android:shadowDx="0"
@@ -85,6 +93,7 @@
             android:textSize="20sp"
             android:visibility="gone"
             android:fontFamily="sans-serif-medium"
+            android:fontFeatureSettings="tnum"
             android:textColor="?attr/m3OnSurface"
             android:shadowColor="#80000000"
             android:shadowDx="0"
@@ -97,9 +106,11 @@
     <FrameLayout android:id="@+id/debug_view_group"
                  android:layout_width="wrap_content"
                  android:layout_height="wrap_content"
-                 android:padding="6dp"
+                 android:padding="12dp"
                  android:visibility="gone"
-                 android:layout_gravity="top|right"
+                 android:layout_gravity="top|start"
+                 android:layout_marginStart="@dimen/tv_safe_margin_horizontal_min"
+                 android:layout_marginTop="@dimen/tv_safe_margin_vertical"
                  android:background="@color/m3_scrim_suggestions"/>
 
     <ViewStub

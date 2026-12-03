@@ -17,6 +17,7 @@ import android.view.ViewStub;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.ColorUtils;
 import androidx.leanback.app.RowsSupportFragment;
 import androidx.leanback.media.PlayerAdapter;
 import androidx.leanback.widget.ArrayObjectAdapter;
@@ -87,6 +88,7 @@ import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.chat.LiveChatView;
 import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.time.DateTimeView;
 import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.time.EndingTimeView;
 import com.liskovsoft.smartyoutubetv2.tv.util.M3Motion;
+import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 import com.liskovsoft.googlecommon.common.helpers.YouTubeHelper;
 
 import java.io.InputStream;
@@ -169,11 +171,30 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
     public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
         View root = super.onCreateView(inflater, container, savedInstanceState);
 
+        if (root != null) {
+            styleDebugOverlay(root.findViewById(R.id.debug_view_group));
+        }
+
         // We should use internal progress manager because it's used in many places like Exo engine etc.
         // ProgressBar.setRootView already called at this moment.
         ProgressBarManager.setup(getProgressBarManager(), (ViewGroup) root);
 
         return root;
+    }
+
+    private void styleDebugOverlay(@Nullable View debugViewGroup) {
+        if (debugViewGroup == null || getContext() == null) {
+            return;
+        }
+        int surfaceHigh = ViewUtil.getThemeColor(
+                getContext(), R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
+        int bgColor = ColorUtils.setAlphaComponent(surfaceHigh, 224);
+        int outlineVariant = ViewUtil.getThemeColor(
+                getContext(), R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
+        int hairlinePx = getContext().getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
+        float radiusPx = getContext().getResources().getDimension(R.dimen.m3_card_small_corner_radius);
+        debugViewGroup.setBackground(ViewUtil.createRoundedDrawable(bgColor, outlineVariant, hairlinePx, radiusPx));
+        ViewUtil.applyRoundedOutline(debugViewGroup, radiusPx);
     }
 
     @Override
@@ -1230,6 +1251,11 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
         boolean animate = mIsUIAnimationsEnabled && M3Motion.areAnimationsEnabled(getContext());
         super.showControlsOverlay(animate);
 
+        if (isOverlayShown() && mRowsSupportFragment != null && mRowsSupportFragment.getVerticalGridView() != null
+                && !mRowsSupportFragment.getVerticalGridView().hasFocus()) {
+            mRowsSupportFragment.getVerticalGridView().requestFocus();
+        }
+
         // Do throttle. Called so many times. Rely on boxing because initial state is unknown.
         if (mIsControlsShownPreviously != null && mIsControlsShownPreviously) {
             return;
@@ -1252,6 +1278,13 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
     public void hideControlsOverlay(boolean runAnimation) {
         boolean animate = mIsUIAnimationsEnabled && M3Motion.areAnimationsEnabled(getContext());
         super.hideControlsOverlay(animate);
+
+        // Keep focus inside Leanback's VerticalGridView (so EventsOverridePlaybackFragment#onInterceptInputEvent
+        // continues receiving DPAD/BACK/seek events cleanly while controls are faded out).
+        if (!isOverlayShown() && mRowsSupportFragment != null && mRowsSupportFragment.getVerticalGridView() != null
+                && !mRowsSupportFragment.getVerticalGridView().hasFocus()) {
+            mRowsSupportFragment.getVerticalGridView().requestFocus();
+        }
 
         // Do throttle. Called so many times. Rely on boxing because initial state is unknown.
         if (mIsControlsShownPreviously != null && !mIsControlsShownPreviously) {
