@@ -4,6 +4,7 @@ import android.os.Bundle;
 import androidx.leanback.app.GuidedStepSupportFragment;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.tv.ui.common.LeanbackActivity;
+import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 public class AddDeviceActivity extends LeanbackActivity {
     @Override
@@ -12,6 +13,7 @@ public class AddDeviceActivity extends LeanbackActivity {
         if (guidedThemeResId > 0) {
             setTheme(guidedThemeResId);
         }
+        ViewUtil.applyTvRedesignThemeOverlay(this, false);
         applyDynamicWindowBackground();
     }
 

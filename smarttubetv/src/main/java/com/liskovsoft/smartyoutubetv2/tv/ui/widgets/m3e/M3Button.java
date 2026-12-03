@@ -71,7 +71,7 @@ public class M3Button extends LinearLayout {
         setClickable(true);
 
         float density = context.getResources().getDisplayMetrics().density;
-        int minHeight = Math.round(48 * density);
+        int minHeight = Math.round((ViewUtil.isTvRedesignEnabled(context) ? 48 : 44) * density);
         int padH = Math.round(18 * density);
         int padV = Math.round(10 * density);
         setMinimumHeight(minHeight);
@@ -121,10 +121,11 @@ public class M3Button extends LinearLayout {
      * Settings Hub's existing 2dp stroke untouched by default.
      */
     public void setTvFocusStrokeEnabled(boolean enabled) {
-        mTvFocusStrokeEnabled = enabled;
+        boolean active = enabled && ViewUtil.isTvRedesignEnabled(getContext());
+        mTvFocusStrokeEnabled = active;
         mFocusStrokePx = getResources().getDimensionPixelSize(
-                enabled ? R.dimen.tv_focus_stroke_width : R.dimen.m3_focus_stroke_width);
-        mFocusScale = enabled ? M3Motion.FOCUS_SCALE_ICON : M3Motion.FOCUS_SCALE_DEFAULT;
+                active ? R.dimen.tv_focus_stroke_width : R.dimen.m3_focus_stroke_width);
+        mFocusScale = active ? M3Motion.FOCUS_SCALE_ICON : M3Motion.FOCUS_SCALE_DEFAULT;
         M3Motion.attachPressFeedback(this, mFocusScale);
         applyVisualState(hasFocus(), false);
     }

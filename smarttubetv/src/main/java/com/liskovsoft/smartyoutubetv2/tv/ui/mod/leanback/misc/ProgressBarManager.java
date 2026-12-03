@@ -118,6 +118,24 @@ public final class ProgressBarManager {
 
     private static View createProgressBar(ViewGroup rootView, int position) {
         Context context = rootView.getContext();
+        int primaryColor = ViewUtil.getThemeColor(
+                context, R.attr.m3Primary, R.color.m3_grey_primary);
+
+        if (!ViewUtil.isTvRedesignEnabled(context)) {
+            ProgressBar progressBarView = new ProgressBar(
+                    context, null, android.R.attr.progressBarStyleLarge);
+            progressBarView.setIndeterminate(true);
+            applyProgressTint(progressBarView, primaryColor);
+
+            FrameLayout.LayoutParams progressBarParams = new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT);
+            progressBarParams.gravity = position;
+            rootView.addView(progressBarView, progressBarParams);
+
+            return progressBarView;
+        }
+
         float density = context.getResources().getDisplayMetrics().density;
 
         FrameLayout container = new FrameLayout(context);
@@ -138,13 +156,7 @@ public final class ProgressBarManager {
         ProgressBar progressBarView = new ProgressBar(
                 context, null, android.R.attr.progressBarStyle);
         progressBarView.setIndeterminate(true);
-        int primaryColor = ViewUtil.getThemeColor(
-                context, R.attr.m3Primary, R.color.m3_grey_primary);
-        if (Build.VERSION.SDK_INT >= 21) {
-            progressBarView.setIndeterminateTintList(ColorStateList.valueOf(primaryColor));
-        } else if (progressBarView.getIndeterminateDrawable() != null) {
-            progressBarView.getIndeterminateDrawable().setColorFilter(primaryColor, PorterDuff.Mode.SRC_IN);
-        }
+        applyProgressTint(progressBarView, primaryColor);
 
         int spinnerSize = Math.round(48 * density);
         FrameLayout.LayoutParams spinnerParams = new FrameLayout.LayoutParams(spinnerSize, spinnerSize, Gravity.CENTER);
@@ -157,6 +169,14 @@ public final class ProgressBarManager {
         rootView.addView(container, containerParams);
 
         return container;
+    }
+
+    private static void applyProgressTint(ProgressBar progressBarView, int color) {
+        if (Build.VERSION.SDK_INT >= 21) {
+            progressBarView.setIndeterminateTintList(ColorStateList.valueOf(color));
+        } else if (progressBarView.getIndeterminateDrawable() != null) {
+            progressBarView.getIndeterminateDrawable().setColorFilter(color, PorterDuff.Mode.SRC_IN);
+        }
     }
 
     /**

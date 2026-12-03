@@ -7,10 +7,13 @@ import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
@@ -60,7 +63,9 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
         mOutlineColor = ViewUtil.getThemeColor(context, R.attr.m3Outline, R.color.m3_grey_outline);
         mPrimaryColor = ViewUtil.getThemeColor(context, R.attr.m3Primary, R.color.m3_grey_primary);
         mPillCornerRadius = context.getResources().getDimension(R.dimen.m3_pill_corner_radius);
-        mFocusStrokeWidthPx = ViewUtil.getTvFocusStrokePx(context);
+        mFocusStrokeWidthPx = ViewUtil.isTvRedesignEnabled(context)
+                ? ViewUtil.getTvFocusStrokePx(context)
+                : Math.max(1, Math.round(1.5f * context.getResources().getDisplayMetrics().density));
         mThemeResolved = true;
     }
 
@@ -74,6 +79,22 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
 
         View view = inflater.inflate(R.layout.icon_header_item, viewGroup, false);
         view.setBackground(ViewUtil.createRoundedDrawable(Color.TRANSPARENT, Color.TRANSPARENT, 0, mPillCornerRadius));
+        if (ViewUtil.isTvRedesignEnabled(context)) {
+            float density = context.getResources().getDisplayMetrics().density;
+            view.setMinimumHeight(Math.round(48 * density));
+            ImageView iconView = view.findViewById(R.id.header_icon);
+            if (iconView != null && iconView.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                ((LinearLayout.LayoutParams) iconView.getLayoutParams()).gravity = Gravity.CENTER_VERTICAL;
+            }
+            TextView label = view.findViewById(R.id.header_label);
+            if (label != null) {
+                label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+                label.setIncludeFontPadding(false);
+                if (label.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                    ((LinearLayout.LayoutParams) label.getLayoutParams()).gravity = Gravity.CENTER_VERTICAL;
+                }
+            }
+        }
 
         ViewHolder holder = new ViewHolder(view);
         applySelectLevel(holder);
@@ -163,9 +184,10 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
 
         TextView label = holder.view.findViewById(R.id.header_label);
         if (label != null) {
+            boolean tvRedesign = ViewUtil.isTvRedesignEnabled(holder.view.getContext());
             label.setTextColor(ColorUtils.blendARGB(mOnSurfaceVariantColor, mOnSecondaryContainerColor, level));
             label.setAlpha(1.0f);
-            label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            label.setTypeface(Typeface.create("sans-serif-medium", (!tvRedesign && level > 0.5f) ? Typeface.BOLD : Typeface.NORMAL));
         }
 
         ImageView iconView = holder.view.findViewById(R.id.header_icon);

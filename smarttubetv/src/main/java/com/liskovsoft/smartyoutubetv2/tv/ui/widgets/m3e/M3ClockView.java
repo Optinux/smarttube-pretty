@@ -48,10 +48,11 @@ public class M3ClockView extends LinearLayout {
         setFocusableInTouchMode(false);
         setClickable(false);
 
+        boolean tvRedesign = ViewUtil.isTvRedesignEnabled(context);
         float density = context.getResources().getDisplayMetrics().density;
-        int minHeight = Math.round(48 * density);
-        int padStart = Math.round(8 * density);
-        int padEnd = Math.round(16 * density);
+        int minHeight = Math.round((tvRedesign ? 48 : 44) * density);
+        int padStart = Math.round((tvRedesign ? 8 : 6) * density);
+        int padEnd = Math.round((tvRedesign ? 16 : 14) * density);
         int padV = Math.round(6 * density);
         setMinimumHeight(minHeight);
         setPaddingRelative(padStart, padV, padEnd, padV);
@@ -103,12 +104,12 @@ public class M3ClockView extends LinearLayout {
         mDateView.setSingleLine(true);
         mDateView.setIncludeFontPadding(false);
         mDateView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        mDateView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        mDateView.setTextSize(TypedValue.COMPLEX_UNIT_SP, tvRedesign ? 14 : 11);
         if (Build.VERSION.SDK_INT >= 21) {
             mDateView.setFontFeatureSettings("tnum");
         }
         LayoutParams dateLp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-        dateLp.topMargin = Math.round(2 * density);
+        dateLp.topMargin = Math.round((tvRedesign ? 2 : 1) * density);
         textCol.addView(mDateView, dateLp);
 
         addView(textCol, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));

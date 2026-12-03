@@ -6,8 +6,6 @@
               android:layout_width="wrap_content"
               android:layout_height="wrap_content"
               android:layout_gravity="center_vertical|end"
-              android:clipChildren="false"
-              android:clipToPadding="false"
               android:orientation="horizontal">
     <!-- Global M3 Expressive clock -->
     <com.liskovsoft.smartyoutubetv2.tv.ui.widgets.m3e.M3ClockView

@@ -68,7 +68,9 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        setupModernContainer(view);
+        if (ViewUtil.isTvRedesignEnabled(view.getContext())) {
+            setupModernContainer(view);
+        }
     }
 
     @Override
@@ -192,27 +194,32 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
         }
 
         Context context = getActivity();
+        boolean tvRedesign = ViewUtil.isTvRedesignEnabled(context);
 
         boolean isSadCloud = mDialogData instanceof CategoryEmptyError || mDialogData instanceof SignInError;
         if (isSadCloud) {
             setImageDrawable(ContextCompat.getDrawable(context, R.drawable.lb_ic_sad_cloud));
         }
 
-        String title = resolveErrorTitle(context, mDialogData);
-        String body = resolveErrorBody(mDialogData, title);
-        setMessage(body);
-
         ImageView mImageView = (ImageView) Helpers.getField(this, "mImageView");
-        if (mTitleView != null) {
-            mTitleView.setText(title);
-            mTitleView.setVisibility(TextUtils.isEmpty(title) ? View.GONE : View.VISIBLE);
-            if (mTitleView.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
-                ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) mTitleView.getLayoutParams();
-                lp.topMargin = (mImageView != null && mImageView.getVisibility() == View.VISIBLE)
-                        ? Math.round(14f * context.getResources().getDisplayMetrics().density)
-                        : 0;
-                mTitleView.setLayoutParams(lp);
+        if (tvRedesign) {
+            String title = resolveErrorTitle(context, mDialogData);
+            String body = resolveErrorBody(mDialogData, title);
+            setMessage(body);
+
+            if (mTitleView != null) {
+                mTitleView.setText(title);
+                mTitleView.setVisibility(TextUtils.isEmpty(title) ? View.GONE : View.VISIBLE);
+                if (mTitleView.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                    ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) mTitleView.getLayoutParams();
+                    lp.topMargin = (mImageView != null && mImageView.getVisibility() == View.VISIBLE)
+                            ? Math.round(14f * context.getResources().getDisplayMetrics().density)
+                            : 0;
+                    mTitleView.setLayoutParams(lp);
+                }
             }
+        } else {
+            setMessage(mDialogData.getMessage());
         }
 
         TextView mTextView = (TextView) Helpers.getField(this, "mTextView");
@@ -220,8 +227,12 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
             if (mImageView != null) {
                 mTextView.setMaxLines(mImageView.getVisibility() == View.GONE ? EXPANDED_MAX_LINES : NORMAL_MAX_LINES);
             }
-            mTextView.setTextColor(ViewUtil.getTvOnSurfaceVariantColor(context));
-            mTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+            mTextView.setTextColor(tvRedesign
+                    ? ViewUtil.getTvOnSurfaceVariantColor(context)
+                    : ViewUtil.getThemeColor(context, R.attr.m3OnSurface, R.color.m3_on_surface));
+            if (tvRedesign) {
+                mTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+            }
             mTextView.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
         }
 
@@ -295,18 +306,22 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
                 context, R.attr.m3Outline, R.color.m3_grey_outline);
         float pillRadius = context.getResources().getDimension(R.dimen.m3_pill_corner_radius);
         int strokeWidthPx = ViewUtil.getTvFocusStrokePx(context);
+        boolean tvRedesign = ViewUtil.isTvRedesignEnabled(context);
+        float focusScale = tvRedesign ? M3Motion.FOCUS_SCALE_ICON : M3Motion.FOCUS_SCALE_CARD;
 
-        int minHeightPx = Math.round(48 * density);
         int padH = Math.round(24 * density);
         int padV = Math.round(12 * density);
-        button.setMinHeight(minHeightPx);
-        button.setMinimumHeight(minHeightPx);
+        if (tvRedesign) {
+            int minHeightPx = Math.round(48 * density);
+            button.setMinHeight(minHeightPx);
+            button.setMinimumHeight(minHeightPx);
+            button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+            button.setNextFocusLeftId(View.NO_ID);
+            button.setNextFocusUpId(View.NO_ID);
+        }
         button.setPaddingRelative(padH, padV, padH, padV);
-        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
         button.setAllCaps(false);
         button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        button.setNextFocusLeftId(View.NO_ID);
-        button.setNextFocusUpId(View.NO_ID);
         if (VERSION.SDK_INT >= 21) {
             button.setStateListAnimator(null);
         }
@@ -326,7 +341,7 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
                 (fraction, currentFill) -> button.setTextColor(
                         ColorUtils.blendARGB(initiallyFocused ? defaultText : focusedText,
                                 initiallyFocused ? focusedText : defaultText, fraction)));
-        M3Motion.animateFocusScale(button, initiallyFocused, M3Motion.FOCUS_SCALE_ICON);
+        M3Motion.animateFocusScale(button, initiallyFocused, focusScale);
         M3Motion.applyTvFocusElevation(button, initiallyFocused);
 
         button.setOnFocusChangeListener((v, hasFocus) -> {
@@ -344,10 +359,10 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
                     pillRadius,
                     (fraction, currentFill) -> button.setTextColor(
                             ColorUtils.blendARGB(fromText, toText, fraction)));
-            M3Motion.animateFocusScale(v, hasFocus, M3Motion.FOCUS_SCALE_ICON);
+            M3Motion.animateFocusScale(v, hasFocus, focusScale);
             M3Motion.applyTvFocusElevation(v, hasFocus);
         });
-        M3Motion.attachPressFeedback(button, M3Motion.FOCUS_SCALE_ICON);
+        M3Motion.attachPressFeedback(button, focusScale);
     }
 
     @Override

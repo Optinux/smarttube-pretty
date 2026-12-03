@@ -67,7 +67,7 @@ public class VideoCardPresenter extends LongClickPresenter {
         mSelectedTextColor =
                 ViewUtil.getThemeColor(context, R.attr.m3OnSecondaryContainer, R.color.card_selected_text_grey);
         mSelectedSubtitleColor =
-                ColorUtils.setAlphaComponent(mSelectedTextColor, 220);
+                ColorUtils.setAlphaComponent(mSelectedTextColor, ViewUtil.isTvRedesignEnabled(context) ? 220 : 205);
         mOutlineColor =
                 ViewUtil.getThemeColor(context, R.attr.m3Outline, R.color.m3_grey_outline);
         mHairlineColor =
@@ -218,7 +218,11 @@ public class VideoCardPresenter extends LongClickPresenter {
         super.onUnbindViewHolder(viewHolder);
 
         ComplexImageCardView cardView = (ComplexImageCardView) viewHolder.view;
-        M3Motion.resetOnUnbind(cardView);
+        if (ViewUtil.isTvRedesignEnabled(cardView.getContext())) {
+            M3Motion.resetOnUnbind(cardView);
+        } else {
+            M3Motion.cancelFocusAnimations(cardView);
+        }
 
         // Remove references to images so that the garbage collector can free up memory.
         cardView.setBadgeImage(null);

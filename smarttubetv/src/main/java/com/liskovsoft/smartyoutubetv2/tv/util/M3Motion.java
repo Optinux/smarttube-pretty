@@ -112,6 +112,9 @@ public final class M3Motion {
      * Animates TV focus elevation between {@link #ELEVATION_REST_DP} and {@link #ELEVATION_FOCUSED_DP}.
      */
     public static void applyTvFocusElevation(@Nullable View view, boolean focused) {
+        if (view == null || !ViewUtil.isTvRedesignEnabled(view.getContext())) {
+            return;
+        }
         animateFocusElevation(view, focused, ELEVATION_REST_DP, ELEVATION_FOCUSED_DP);
     }
 

@@ -3,14 +3,7 @@
               android:id="@+id/signin_root"
               android:orientation="vertical"
               android:layout_width="match_parent"
-              android:layout_height="match_parent"
-              android:background="?attr/m3Surface"
-              android:paddingStart="@dimen/tv_safe_margin_horizontal"
-              android:paddingEnd="@dimen/tv_safe_margin_horizontal"
-              android:paddingTop="@dimen/tv_safe_margin_vertical"
-              android:paddingBottom="@dimen/tv_safe_margin_vertical"
-              android:clipToPadding="false"
-              android:clipChildren="false"/>
+              android:layout_height="match_parent"/>
 <!--<fragment xmlns:android="http://schemas.android.com/apk/res/android"-->
 <!--    android:id="@+id/signin_fragment"-->
 <!--    android:name="com.liskovsoft.smartyoutubetv2.tv.ui.signin.SignInFragment"-->

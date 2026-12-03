@@ -103,7 +103,11 @@ public class HeroSpotlightPresenter extends RowPresenter {
 
     @Override
     protected ViewHolder createRowViewHolder(ViewGroup parent) {
-        View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.hero_spotlight, parent, false);
+        Context ctx = parent.getContext();
+        int layoutRes = ViewUtil.isTvRedesignEnabled(ctx)
+                ? R.layout.tv_hero_spotlight
+                : R.layout.hero_spotlight;
+        View view = LayoutInflater.from(ctx).inflate(layoutRes, parent, false);
         HeroViewHolder vh = new HeroViewHolder(view);
         mActiveHolder = new WeakReference<>(vh);
         return vh;
@@ -310,6 +314,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
         private View mActiveDotProgressFill;
         private ImageView mPrevArrowView;
         private ImageView mNextArrowView;
+        private final boolean mTvRedesign;
         private int mActiveDotWidthPx;
         private int mLastCardWidth = -1;
         private int mLastCardHeight = -1;
@@ -406,6 +411,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
 
             mMediaContainer.setClipChildren(true);
             mMediaContainer.setClipToPadding(true);
+            mTvRedesign = ViewUtil.isTvRedesignEnabled(itemView.getContext());
 
             mPreviewController = new HeroPreviewController(itemView.getContext(), mPlayerView, this);
             mScrimHorizontal.setBackground(mHorizontalScrimDrawable);
@@ -551,7 +557,8 @@ public class HeroSpotlightPresenter extends RowPresenter {
             int onSurface = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurface, R.color.m3_on_surface);
             int onSurfaceVariant = ViewUtil.getTvOnSurfaceVariantColor(ctx);
 
-            mCornerRadius = ctx.getResources().getDimension(R.dimen.m3_hero_corner_radius);
+            mCornerRadius = ctx.getResources().getDimension(
+                    mTvRedesign ? R.dimen.m3_hero_corner_radius : R.dimen.lb_rounded_rect_corner_radius);
             mFocusStrokePx = ViewUtil.getTvFocusStrokePx(ctx);
             mHairlineStrokePx = ctx.getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
 
@@ -559,7 +566,8 @@ public class HeroSpotlightPresenter extends RowPresenter {
                     ctx, R.attr.browsePaddingStart, R.dimen.lb_browse_padding_start);
             mBrowseRowsMarginTopPx = resolveThemeDimensionPixelSize(
                     ctx, R.attr.browseRowsMarginTop, R.dimen.lb_browse_rows_margin_top);
-            mBaselineCardHeightPx = ctx.getResources().getDimensionPixelSize(R.dimen.hero_spotlight_baseline_height);
+            mBaselineCardHeightPx = ctx.getResources().getDimensionPixelSize(
+                    mTvRedesign ? R.dimen.tv_hero_spotlight_baseline_height : R.dimen.hero_spotlight_baseline_height);
             mHorizontalInsetPx = mBrowsePaddingStartPx;
 
             int estimatedCardWidth = Math.max(1,
@@ -821,7 +829,11 @@ public class HeroSpotlightPresenter extends RowPresenter {
 
         private void applyCardFocusHighlight(boolean focused) {
             M3Motion.animateFocusScale(mCard, focused, mFocusedScale);
-            M3Motion.applyTvFocusElevation(mCard, focused);
+            if (mTvRedesign) {
+                M3Motion.applyTvFocusElevation(mCard, focused);
+            } else {
+                M3Motion.animateFocusElevation(mCard, focused, M3Motion.ELEVATION_REST_DP, M3Motion.ELEVATION_FOCUSED_DP);
+            }
             M3Motion.applyCardFocusTransition(
                     mCard,
                     focused,
@@ -833,8 +845,10 @@ public class HeroSpotlightPresenter extends RowPresenter {
                     focused ? mFocusStrokePx : mHairlineStrokePx,
                     mCornerRadius,
                     null);
-            updateDotsContainerAppearance(focused);
-            updateSlideArrowVisibility(focused);
+            if (mTvRedesign) {
+                updateDotsContainerAppearance(focused);
+                updateSlideArrowVisibility(focused);
+            }
         }
 
         private void attachScrollObserver() {
@@ -1324,7 +1338,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
         }
 
         private void updateDotsContainerAppearance(boolean focused) {
-            if (mDotsContainer == null) {
+            if (!mTvRedesign || mDotsContainer == null) {
                 return;
             }
             Context ctx = mDotsContainer.getContext();
@@ -1338,6 +1352,9 @@ public class HeroSpotlightPresenter extends RowPresenter {
         }
 
         private void updateSlideArrowVisibility(boolean focused) {
+            if (!mTvRedesign) {
+                return;
+            }
             boolean showArrows = focused && mRow != null && mRow.getVideos().size() > 1;
             int activeIndex = mRow != null ? mRow.getSelectedIndex() : 0;
             if (mPrevArrowView != null) {
@@ -1361,28 +1378,35 @@ public class HeroSpotlightPresenter extends RowPresenter {
                 return;
             }
             mDotsContainer.setVisibility(View.VISIBLE);
-            updateDotsContainerAppearance(mCard.hasFocus());
+            if (mTvRedesign) {
+                updateDotsContainerAppearance(mCard.hasFocus());
+            } else {
+                mDotsContainer.setBackground(null);
+            }
 
             Context ctx = mDotsContainer.getContext();
             float density = ctx.getResources().getDisplayMetrics().density;
             int activeColor = ViewUtil.getThemeColor(ctx, R.attr.m3Primary, R.color.m3_grey_primary);
             int inactiveColor = ColorUtils.setAlphaComponent(
-                    ViewUtil.getTvOnSurfaceVariantColor(ctx), 170);
+                    ViewUtil.getTvOnSurfaceVariantColor(ctx), mTvRedesign ? 170 : 115);
             int activeTrackColor = ColorUtils.setAlphaComponent(activeColor, 90);
-            int arrowTint = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurface, R.color.m3_on_surface);
             float pillRadius = ctx.getResources().getDimension(R.dimen.m3_pill_corner_radius);
             boolean isRtl = ViewCompat.getLayoutDirection(mDotsContainer) == ViewCompat.LAYOUT_DIRECTION_RTL;
-            int arrowSizePx = Math.round(14 * density);
-            int arrowGapPx = Math.round(6 * density);
 
-            mPrevArrowView = createSlideArrow(ctx, arrowSizePx, arrowTint, isRtl ? 0f : 180f, v -> {
-                if (mRow != null && mRow.getSelectedIndex() > 0) {
-                    advanceSlide(-1, true);
-                }
-            });
-            LinearLayout.LayoutParams prevLp = new LinearLayout.LayoutParams(arrowSizePx, arrowSizePx);
-            prevLp.setMarginEnd(arrowGapPx);
-            mDotsContainer.addView(mPrevArrowView, prevLp);
+            if (mTvRedesign) {
+                int arrowTint = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurface, R.color.m3_on_surface);
+                int arrowSizePx = Math.round(14 * density);
+                int arrowGapPx = Math.round(6 * density);
+
+                mPrevArrowView = createSlideArrow(ctx, arrowSizePx, arrowTint, isRtl ? 0f : 180f, v -> {
+                    if (mRow != null && mRow.getSelectedIndex() > 0) {
+                        advanceSlide(-1, true);
+                    }
+                });
+                LinearLayout.LayoutParams prevLp = new LinearLayout.LayoutParams(arrowSizePx, arrowSizePx);
+                prevLp.setMarginEnd(arrowGapPx);
+                mDotsContainer.addView(mPrevArrowView, prevLp);
+            }
 
             for (int i = 0; i < count; i++) {
                 final int idx = i;
@@ -1433,12 +1457,18 @@ public class HeroSpotlightPresenter extends RowPresenter {
                 }
             }
 
-            mNextArrowView = createSlideArrow(ctx, arrowSizePx, arrowTint, isRtl ? 180f : 0f, v -> advanceSlide(1, true));
-            LinearLayout.LayoutParams nextLp = new LinearLayout.LayoutParams(arrowSizePx, arrowSizePx);
-            nextLp.setMarginStart(arrowGapPx);
-            mDotsContainer.addView(mNextArrowView, nextLp);
+            if (mTvRedesign) {
+                int arrowTint = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurface, R.color.m3_on_surface);
+                int arrowSizePx = Math.round(14 * density);
+                int arrowGapPx = Math.round(6 * density);
 
-            updateSlideArrowVisibility(mCard.hasFocus());
+                mNextArrowView = createSlideArrow(ctx, arrowSizePx, arrowTint, isRtl ? 180f : 0f, v -> advanceSlide(1, true));
+                LinearLayout.LayoutParams nextLp = new LinearLayout.LayoutParams(arrowSizePx, arrowSizePx);
+                nextLp.setMarginStart(arrowGapPx);
+                mDotsContainer.addView(mNextArrowView, nextLp);
+
+                updateSlideArrowVisibility(mCard.hasFocus());
+            }
         }
 
         private static ImageView createSlideArrow(

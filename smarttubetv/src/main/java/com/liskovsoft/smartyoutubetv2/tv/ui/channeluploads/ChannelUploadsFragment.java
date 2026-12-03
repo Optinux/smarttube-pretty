@@ -1,6 +1,7 @@
 package com.liskovsoft.smartyoutubetv2.tv.ui.channeluploads;
 
 import android.os.Bundle;
+import android.view.View;
 import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -11,6 +12,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.views.ChannelUploadsView;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.tv.ui.browse.video.VideoGridFragment;
 import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.misc.ProgressBarManager;
+import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 public class ChannelUploadsFragment extends VideoGridFragment implements ChannelUploadsView {
     private static final String SELECTED_ITEM_INDEX = "SelectedItemIndex";
@@ -59,7 +61,19 @@ public class ChannelUploadsFragment extends VideoGridFragment implements Channel
     }
 
     @Override
+    public void onViewCreated(View view, Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+
+        if (!ViewUtil.isTvRedesignEnabled(getContext())) {
+            removeTopPadding();
+        }
+    }
+
+    @Override
     protected void applySafeGridLayout() {
+        if (!ViewUtil.isTvRedesignEnabled(getContext())) {
+            return;
+        }
         super.applySafeGridLayout();
 
         VerticalGridView browseGrid = getBrowseGrid();
@@ -92,7 +106,9 @@ public class ChannelUploadsFragment extends VideoGridFragment implements Channel
 
         if (!mIsFragmentCreated) {
             mChannelUploadsPresenter.onViewResumed();
-            restoreFocusIfNeeded();
+            if (ViewUtil.isTvRedesignEnabled(getContext())) {
+                restoreFocusIfNeeded();
+            }
         }
 
         mIsFragmentCreated = false;
@@ -121,5 +137,18 @@ public class ChannelUploadsFragment extends VideoGridFragment implements Channel
         } else {
             mProgressBarManager.hide();
         }
+    }
+
+    /**
+     * https://stackoverflow.com/questions/9685658/add-padding-on-view-programmatically
+     */
+    private void removeTopPadding() {
+        VerticalGridView browseGrid = getBrowseGrid();
+
+        if (browseGrid == null) {
+            return;
+        }
+
+        browseGrid.setPadding(browseGrid.getPaddingLeft(), browseGrid.getPaddingTop() / 3, browseGrid.getPaddingRight(), browseGrid.getPaddingBottom());
     }
 }

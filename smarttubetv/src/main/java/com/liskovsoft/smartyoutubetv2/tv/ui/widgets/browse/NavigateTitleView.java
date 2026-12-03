@@ -256,19 +256,48 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
         mTitleBadgeView = findViewById(R.id.title_badge);
         mTitleTextView = findViewById(R.id.title_text);
 
+        boolean tvRedesign = ViewUtil.isTvRedesignEnabled(getContext());
+        if (tvRedesign) {
+            setClipChildren(false);
+            setClipToPadding(false);
+            if (mAccountView != null && mAccountView.getParent() instanceof ViewGroup) {
+                ViewGroup startGroup = (ViewGroup) mAccountView.getParent();
+                startGroup.setClipChildren(false);
+                startGroup.setClipToPadding(false);
+            }
+            if (mGlobalClockContainer != null && mGlobalClockContainer.getParent() instanceof ViewGroup) {
+                ViewGroup endGroup = (ViewGroup) mGlobalClockContainer.getParent();
+                endGroup.setClipChildren(false);
+                endGroup.setClipToPadding(false);
+            }
+        }
+
         int orbBg = ViewUtil.getThemeColor(getContext(), R.attr.m3OrbBackground, R.color.m3_grey_surface_container_high);
         int orbFocusedBg = ViewUtil.getThemeColor(getContext(), R.attr.m3OrbFocusedBackground, R.color.m3_grey_primary_container);
         int orbIconColor = ViewUtil.getThemeColor(getContext(), R.attr.m3OrbIconColor, R.color.m3_on_surface);
         int orbStrokeColor = ViewUtil.getThemeColor(getContext(), R.attr.m3Outline, R.color.m3_grey_outline);
         Colors orbColors = new Colors(orbBg, orbFocusedBg, orbIconColor);
         float density = getResources().getDisplayMetrics().density;
-        int orbSizePx = Math.round(48f * density);
-        int tvStrokePx = ViewUtil.getTvFocusStrokePx(getContext());
+        if (tvRedesign) {
+            int orbSizePx = Math.round(48f * density);
+            int tvStrokePx = ViewUtil.getTvFocusStrokePx(getContext());
 
-        configureTopBarOrb(mSearchOrbView, orbColors, orbStrokeColor, orbSizePx, tvStrokePx);
-        configureTopBarOrb(mAccountView, orbColors, orbStrokeColor, orbSizePx, tvStrokePx);
-        configureTopBarOrb(mLanguageView, orbColors, orbStrokeColor, orbSizePx, tvStrokePx);
-        configureTopBarOrb(mExitPip, orbColors, orbStrokeColor, orbSizePx, tvStrokePx);
+            configureTopBarOrb(mSearchOrbView, orbColors, orbStrokeColor, orbSizePx, tvStrokePx);
+            configureTopBarOrb(mAccountView, orbColors, orbStrokeColor, orbSizePx, tvStrokePx);
+            configureTopBarOrb(mLanguageView, orbColors, orbStrokeColor, orbSizePx, tvStrokePx);
+            configureTopBarOrb(mExitPip, orbColors, orbStrokeColor, orbSizePx, tvStrokePx);
+        } else {
+            if (mSearchOrbView != null) {
+                mSearchOrbView.setOrbColors(orbColors);
+                mSearchOrbView.setFocusedStrokeColor(orbStrokeColor);
+            }
+            mAccountView.setOrbColors(orbColors);
+            mAccountView.setFocusedStrokeColor(orbStrokeColor);
+            mLanguageView.setOrbColors(orbColors);
+            mLanguageView.setFocusedStrokeColor(orbStrokeColor);
+            mExitPip.setOrbColors(orbColors);
+            mExitPip.setFocusedStrokeColor(orbStrokeColor);
+        }
 
         int onSurface = ViewUtil.getThemeColor(getContext(), R.attr.m3OnSurface, R.color.m3_on_surface);
         int onSurfaceVariant = ViewUtil.getTvOnSurfaceVariantColor(getContext());
@@ -280,8 +309,13 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
         int padV = Math.round(6 * density);
 
         mPipTitle.setTextColor(onSurface);
-        mPipTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-        mPipTitle.setMaxWidth(Math.round(280f * density));
+        if (tvRedesign) {
+            mPipTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+            mPipTitle.setMaxWidth(Math.round(280f * density));
+            mPipTitle.setIncludeFontPadding(false);
+            mPipTitle.setSingleLine(true);
+            mPipTitle.setGravity(Gravity.CENTER_VERTICAL);
+        }
         mPipTitle.setBackground(ViewUtil.createRoundedDrawable(surfaceContainerHigh, outlineVariant, hairlinePx, pillRadius));
         mPipTitle.setPaddingRelative(padH, padV, padH, padV);
         if (mGlobalClockContainer != null) {
@@ -631,9 +665,14 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
 
         // Size of the view might increase after icon change (bug on some firmwares). So, it's better to cache initial values.
         if (mIconWidth == 0 || mIconHeight == 0) {
-            int strokeInset = ViewUtil.getTvFocusStrokePx(context) * 2;
-            mIconWidth = Math.max(1, view.getWidth() - strokeInset);
-            mIconHeight = Math.max(1, view.getHeight() - strokeInset);
+            if (ViewUtil.isTvRedesignEnabled(context)) {
+                int strokeInset = ViewUtil.getTvFocusStrokePx(context) * 2;
+                mIconWidth = Math.max(1, view.getWidth() - strokeInset);
+                mIconHeight = Math.max(1, view.getHeight() - strokeInset);
+            } else {
+                mIconWidth = view.getWidth();
+                mIconHeight = view.getHeight();
+            }
         }
 
         try {

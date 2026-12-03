@@ -332,6 +332,10 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
         if (context == null || fragmentView == null) {
             return;
         }
+        if (!ViewUtil.isTvRedesignEnabled(context)) {
+            applyLegacyM3SideSheetStyling(context, parentRootView, fragmentView);
+            return;
+        }
 
         int surfaceHigh = ViewUtil.getThemeColor(
                 context, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
@@ -480,6 +484,133 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
                                     v,
                                     hasFocus ? onSecondaryContainer : onSurface,
                                     tvOnSurfaceVariant);
+                            M3Motion.animateFocusScale(v, hasFocus, M3Motion.FOCUS_SCALE_SUBTLE);
+                        });
+                    }
+                    tintCompoundButtons(child, buttonTint);
+                }
+            });
+        }
+    }
+
+    private static void applyLegacyM3SideSheetStyling(Context context, @Nullable View parentRootView, @NonNull View fragmentView) {
+        int outlineVariant = ViewUtil.getThemeColor(
+                context, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
+        float density = context.getResources().getDisplayMetrics().density;
+
+        if (parentRootView != null) {
+            int backdropColor = ContextCompat.getColor(context, R.color.m3_dialog_backdrop);
+            parentRootView.setBackgroundColor(
+                    androidx.core.graphics.ColorUtils.setAlphaComponent(backdropColor, 145));
+            View mainContainer = parentRootView.findViewById(R.id.settings_preference_fragment_container);
+            if (mainContainer != null) {
+                float sheetRadiusPx = context.getResources().getDimension(R.dimen.m3_dialog_corner_radius);
+                ViewUtil.applyRoundedOutline(mainContainer, sheetRadiusPx);
+                if (VERSION.SDK_INT >= 23 && mainContainer instanceof FrameLayout) {
+                    int borderPx = Math.max(1, Math.round(1f * density));
+                    mainContainer.setForeground(ViewUtil.createRoundedDrawable(
+                            Color.TRANSPARENT,
+                            androidx.core.graphics.ColorUtils.setAlphaComponent(outlineVariant, 170),
+                            borderPx,
+                            sheetRadiusPx));
+                }
+            }
+        }
+
+        View mainFrame = fragmentView.findViewById(R.id.main_frame);
+        if (mainFrame != null) {
+            mainFrame.setBackgroundColor(ViewUtil.getThemeColor(
+                    context, R.attr.m3SurfaceContainer, R.color.m3_grey_surface_container));
+        }
+
+        View titleContainer = fragmentView.findViewById(R.id.decor_title_container);
+        if (titleContainer != null) {
+            titleContainer.setBackgroundColor(ViewUtil.getThemeColor(
+                    context, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high));
+            if (titleContainer instanceof ViewGroup) {
+                ViewGroup titleGroup = (ViewGroup) titleContainer;
+                for (int i = 0; i < titleGroup.getChildCount(); i++) {
+                    View child = titleGroup.getChildAt(i);
+                    if (child.getId() != R.id.decor_title && child.getLayoutParams() != null && child.getLayoutParams().height <= 4) {
+                        child.setBackgroundColor(outlineVariant);
+                    }
+                }
+            }
+        }
+
+        int primaryColor = ViewUtil.getThemeColor(context, R.attr.m3Primary, R.color.m3_grey_primary);
+        int onSurfaceVariant = ViewUtil.getThemeColor(context, R.attr.m3OnSurfaceVariant, R.color.m3_on_surface_variant);
+        ColorStateList buttonTint = new ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
+                new int[]{primaryColor, onSurfaceVariant});
+
+        View listView = fragmentView.findViewById(android.R.id.list);
+        if (!(listView instanceof VerticalGridView)) {
+            listView = fragmentView.findViewById(R.id.list);
+        }
+        if (listView instanceof VerticalGridView) {
+            VerticalGridView gridView = (VerticalGridView) listView;
+            int padH = Math.round(14 * density);
+            int padTop = Math.round(10 * density);
+            int padBottom = Math.round(16 * density);
+            gridView.setPaddingRelative(padH, padTop, padH, padBottom);
+            gridView.setClipToPadding(true);
+            gridView.setClipChildren(true);
+            gridView.setVerticalSpacing(Math.round(3 * density));
+
+            float outerItemRadius = context.getResources().getDimension(R.dimen.m3_card_small_corner_radius);
+            float innerItemRadius = context.getResources().getDimension(R.dimen.m3_segment_inner_corner_radius);
+            int strokeWidthPx = context.getResources().getDimensionPixelSize(R.dimen.m3_focus_stroke_width);
+            int surfaceContainerHigh = ViewUtil.getThemeColor(
+                    context, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
+            int restingFill = androidx.core.graphics.ColorUtils.setAlphaComponent(surfaceContainerHigh, 190);
+            int focusedFill = ViewUtil.getThemeColor(
+                    context, R.attr.m3SecondaryContainer, R.color.m3_grey_secondary_container);
+            int focusedStroke = ViewUtil.getThemeColor(
+                    context, R.attr.m3Outline, R.color.m3_grey_outline);
+
+            gridView.setOnChildLaidOutListener((parent, child, position, id) -> {
+                if (child != null) {
+                    androidx.recyclerview.widget.RecyclerView.Adapter<?> adapter = gridView.getAdapter();
+                    int count = adapter != null ? adapter.getItemCount() : 0;
+                    boolean isFirst = position == 0;
+                    boolean isLast = count > 0 && position == count - 1;
+                    float[] radii = M3Motion.buildSegmentedRadii(outerItemRadius, innerItemRadius, isFirst, isLast);
+
+                    boolean initiallyFocused = child.hasFocus();
+                    M3Motion.cancelFocusAnimations(child);
+                    M3Motion.applyCardFocusTransition(
+                            child,
+                            initiallyFocused,
+                            initiallyFocused ? restingFill : focusedFill,
+                            initiallyFocused ? focusedFill : restingFill,
+                            initiallyFocused ? Color.TRANSPARENT : focusedStroke,
+                            initiallyFocused ? focusedStroke : Color.TRANSPARENT,
+                            initiallyFocused ? 0 : strokeWidthPx,
+                            initiallyFocused ? strokeWidthPx : 0,
+                            outerItemRadius,
+                            radii,
+                            null);
+                    if (child.getTag(R.id.m3_focus_listener_attached) == null) {
+                        // Store original listener once so recycled rows do not wrap listeners repeatedly
+                        final View.OnFocusChangeListener prevListener = child.getOnFocusChangeListener();
+                        child.setTag(R.id.m3_focus_listener_attached, Boolean.TRUE);
+                        child.setOnFocusChangeListener((v, hasFocus) -> {
+                            if (prevListener != null) {
+                                prevListener.onFocusChange(v, hasFocus);
+                            }
+                            M3Motion.applyCardFocusTransition(
+                                    v,
+                                    hasFocus,
+                                    hasFocus ? restingFill : focusedFill,
+                                    hasFocus ? focusedFill : restingFill,
+                                    hasFocus ? Color.TRANSPARENT : focusedStroke,
+                                    hasFocus ? focusedStroke : Color.TRANSPARENT,
+                                    hasFocus ? 0 : strokeWidthPx,
+                                    hasFocus ? strokeWidthPx : 0,
+                                    outerItemRadius,
+                                    null,
+                                    null);
                             M3Motion.animateFocusScale(v, hasFocus, M3Motion.FOCUS_SCALE_SUBTLE);
                         });
                     }

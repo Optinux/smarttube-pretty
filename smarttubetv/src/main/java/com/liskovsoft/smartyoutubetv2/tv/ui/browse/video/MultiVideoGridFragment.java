@@ -80,7 +80,11 @@ public class MultiVideoGridFragment extends MultiGridFragment implements VideoSe
     public void onViewCreated(View view, Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        applySafeAreaLayout();
+        if (ViewUtil.isTvRedesignEnabled(getContext())) {
+            applySafeAreaLayout();
+        } else {
+            removePadding();
+        }
         if (savedInstanceState == null) {
             M3Motion.animateEnter(view, 12f * getResources().getDisplayMetrics().density, 0f);
         }
@@ -154,6 +158,25 @@ public class MultiVideoGridFragment extends MultiGridFragment implements VideoSe
             freeze2(true);
             updateGroup2(group);
             freeze2(false);
+        }
+    }
+
+    /**
+     * https://stackoverflow.com/questions/9685658/add-padding-on-view-programmatically
+     */
+    private void removePadding() {
+        VerticalGridView browseGrid = getBrowseGrid1();
+
+        if (browseGrid != null) {
+            // Don't remove padding at all. This could cause weird card zooming.
+            browseGrid.setPadding(browseGrid.getPaddingLeft(), browseGrid.getPaddingTop(), browseGrid.getPaddingRight() / 3, browseGrid.getPaddingBottom());
+        }
+
+        browseGrid = getBrowseGrid2();
+
+        if (browseGrid != null) {
+            // Don't remove padding at all. This could cause weird card zooming.
+            browseGrid.setPadding(browseGrid.getPaddingLeft() / 3, browseGrid.getPaddingTop(), browseGrid.getPaddingRight(), browseGrid.getPaddingBottom());
         }
     }
 
@@ -371,8 +394,10 @@ public class MultiVideoGridFragment extends MultiGridFragment implements VideoSe
     private void clear2() {
         if (mGridAdapter2 != null) {
             mGridAdapter2.clear();
-            mSelectedItemIndex2 = -1;
-            setSelectedPosition2(0);
+            if (ViewUtil.isTvRedesignEnabled(getContext())) {
+                mSelectedItemIndex2 = -1;
+                setSelectedPosition2(0);
+            }
         }
     }
 

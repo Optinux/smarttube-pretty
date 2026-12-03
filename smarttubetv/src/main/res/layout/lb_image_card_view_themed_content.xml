@@ -17,6 +17,4 @@
 
 <com.liskovsoft.smartyoutubetv2.tv.ui.widgets.marqueetextviewcompat.MarqueeTextViewCompat xmlns:android="http://schemas.android.com/apk/res/android"
                                                                               android:id="@+id/content_text"
-                                                                              android:ellipsize="end"
-                                                                              android:includeFontPadding="false"
                                                                               style="?attr/imageCardViewContentStyle" />

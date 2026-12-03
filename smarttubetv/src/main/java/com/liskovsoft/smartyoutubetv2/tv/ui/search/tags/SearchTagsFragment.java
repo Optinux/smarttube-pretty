@@ -373,7 +373,9 @@ public class SearchTagsFragment extends SearchTagsFragmentBase {
         if (getRowsSupportFragment() != null) {
             M3Motion.animateInitialVisibleChildren(getRowsSupportFragment().getVerticalGridView());
         }
-        syncSearchBarNextFocusDown();
+        if (ViewUtil.isTvRedesignEnabled(getContext())) {
+            syncSearchBarNextFocusDown();
+        }
     }
 
     private void loadSearchResult(String searchQuery) {

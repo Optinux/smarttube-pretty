@@ -14,6 +14,7 @@ import androidx.leanback.widget.VerticalGridView;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.helpers.KeyHelpers;
 import com.liskovsoft.smartyoutubetv2.tv.R;
+import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 public class ExtendedHeadersSupportFragment extends HeadersSupportFragment {
     public interface OnHeaderLongPressedListener {
@@ -39,6 +40,9 @@ public class ExtendedHeadersSupportFragment extends HeadersSupportFragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        if (!ViewUtil.isTvRedesignEnabled(view.getContext())) {
+            return;
+        }
         VerticalGridView listView = getVerticalGridView();
         if (listView != null) {
             listView.setClipChildren(false);

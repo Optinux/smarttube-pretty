@@ -89,13 +89,15 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
         }
         VerticalGridView gridView = getVerticalGridView();
         if (gridView != null) {
-            int safeBottomPx = getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_vertical);
-            gridView.setPaddingRelative(
-                    gridView.getPaddingStart(),
-                    gridView.getPaddingTop(),
-                    gridView.getPaddingEnd(),
-                    Math.max(gridView.getPaddingBottom(), safeBottomPx));
-            gridView.setClipToPadding(false);
+            if (ViewUtil.isTvRedesignEnabled(view.getContext())) {
+                int safeBottomPx = getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_vertical);
+                gridView.setPaddingRelative(
+                        gridView.getPaddingStart(),
+                        gridView.getPaddingTop(),
+                        gridView.getPaddingEnd(),
+                        Math.max(gridView.getPaddingBottom(), safeBottomPx));
+                gridView.setClipToPadding(false);
+            }
             gridView.setClipChildren(false);
             gridView.addOnScrollListener(new RecyclerView.OnScrollListener() {
                 @Override

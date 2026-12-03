@@ -54,7 +54,8 @@ public class SignInFragment extends GuidedStepSupportFragment implements SignInV
         super.onActivityCreated(savedInstanceState);
 
         styleGuidanceViews();
-        if (savedInstanceState == null && getActions() != null && !getActions().isEmpty()) {
+        if (ViewUtil.isTvRedesignEnabled(getContext())
+                && savedInstanceState == null && getActions() != null && !getActions().isEmpty()) {
             setSelectedActionPosition(0);
         }
         mSignInPresenter.onViewInitialized();
@@ -63,7 +64,9 @@ public class SignInFragment extends GuidedStepSupportFragment implements SignInV
     @Override
     public void onResume() {
         super.onResume();
-        ensureInitialActionFocus();
+        if (ViewUtil.isTvRedesignEnabled(getContext())) {
+            ensureInitialActionFocus();
+        }
     }
 
     private void ensureInitialActionFocus() {
@@ -97,6 +100,7 @@ public class SignInFragment extends GuidedStepSupportFragment implements SignInV
             return;
         }
 
+        boolean tvRedesign = ViewUtil.isTvRedesignEnabled(getContext());
         float density = getResources().getDisplayMetrics().density;
         int safeHorizontal = getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_horizontal);
         int safeVertical = getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_vertical);
@@ -107,14 +111,18 @@ public class SignInFragment extends GuidedStepSupportFragment implements SignInV
             titleView.setTextColor(ViewUtil.getThemeColor(
                     getContext(), R.attr.m3OnSurface, R.color.m3_on_surface));
             titleView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
+            if (tvRedesign) {
+                titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
+            }
         }
 
         TextView descriptionView = getGuidanceStylist().getDescriptionView();
         if (descriptionView != null) {
             descriptionView.setTextColor(ViewUtil.getTvOnSurfaceVariantColor(getContext()));
             descriptionView.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-            descriptionView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            if (tvRedesign) {
+                descriptionView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            }
         }
 
         ImageView iconView = getGuidanceStylist().getIconView();
@@ -131,12 +139,14 @@ public class SignInFragment extends GuidedStepSupportFragment implements SignInV
 
         if (getView() != null) {
             View root = getView();
-            View guidanceContainer = root.findViewById(R.id.guidance_container);
-            if (guidanceContainer != null) {
-                guidanceContainer.setPaddingRelative(safeHorizontal, safeVertical, innerGap, safeVertical);
-                if (guidanceContainer instanceof ViewGroup) {
-                    ((ViewGroup) guidanceContainer).setClipToPadding(false);
-                    ((ViewGroup) guidanceContainer).setClipChildren(false);
+            if (tvRedesign) {
+                View guidanceContainer = root.findViewById(R.id.guidance_container);
+                if (guidanceContainer != null) {
+                    guidanceContainer.setPaddingRelative(safeHorizontal, safeVertical, innerGap, safeVertical);
+                    if (guidanceContainer instanceof ViewGroup) {
+                        ((ViewGroup) guidanceContainer).setClipToPadding(false);
+                        ((ViewGroup) guidanceContainer).setClipChildren(false);
+                    }
                 }
             }
             View bg = root.findViewById(R.id.guidedstep_background);
@@ -152,14 +162,16 @@ public class SignInFragment extends GuidedStepSupportFragment implements SignInV
             M3Motion.animateEnter(root, 0f, 12f * density);
         }
 
-        VerticalGridView actionsGrid = getGuidedActionsStylist() != null
-                ? getGuidedActionsStylist().getActionsGridView()
-                : null;
-        if (actionsGrid != null) {
-            int actionStart = Math.round(20 * density);
-            actionsGrid.setPaddingRelative(actionStart, safeVertical, safeHorizontal, safeVertical);
-            actionsGrid.setClipToPadding(false);
-            actionsGrid.setClipChildren(false);
+        if (tvRedesign) {
+            VerticalGridView actionsGrid = getGuidedActionsStylist() != null
+                    ? getGuidedActionsStylist().getActionsGridView()
+                    : null;
+            if (actionsGrid != null) {
+                int actionStart = Math.round(20 * density);
+                actionsGrid.setPaddingRelative(actionStart, safeVertical, safeHorizontal, safeVertical);
+                actionsGrid.setClipToPadding(false);
+                actionsGrid.setClipChildren(false);
+            }
         }
     }
 

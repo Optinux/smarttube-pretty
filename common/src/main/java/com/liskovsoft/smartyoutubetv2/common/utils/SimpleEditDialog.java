@@ -46,15 +46,18 @@ public class SimpleEditDialog {
         if (isPassword) {
             editField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         }
-        ThemePaletteHelper.M3Palette palette = ThemePaletteHelper.getActivePalette(context);
-        int textColor = palette != null && palette.overrideSurfaces
-                ? palette.onSurface
-                : ContextCompat.getColor(context, R.color.dialog_text_color);
-        int hintColor = palette != null && palette.overrideSurfaces
-                ? palette.onSurfaceVariant
-                : ContextCompat.getColor(context, R.color.dialog_text_variant_color);
-        editField.setTextColor(textColor);
-        editField.setHintTextColor(hintColor);
+        if (com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData.instance(context).isTvRedesignEnabled()) {
+            ThemePaletteHelper.M3Palette palette = ThemePaletteHelper.getActivePalette(context);
+            int textColor = palette != null && palette.overrideSurfaces
+                    ? palette.onSurface
+                    : ContextCompat.getColor(context, R.color.dialog_text_color);
+            int hintColor = palette != null && palette.overrideSurfaces
+                    ? palette.onSurfaceVariant
+                    : ContextCompat.getColor(context, R.color.dialog_text_variant_color);
+            editField.setTextColor(textColor);
+            editField.setHintTextColor(hintColor);
+            editField.setTextSize(15f);
+        }
         KeyHelpers.fixShowKeyboard(editField);
 
         editField.setText(defaultValue);

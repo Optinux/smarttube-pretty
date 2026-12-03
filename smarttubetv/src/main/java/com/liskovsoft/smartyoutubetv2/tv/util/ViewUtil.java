@@ -1,5 +1,6 @@
 package com.liskovsoft.smartyoutubetv2.tv.util;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -32,6 +33,7 @@ import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions;
 import com.bumptech.glide.request.RequestOptions;
 import com.liskovsoft.sharedutils.helpers.Helpers;
+import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.utils.ThemePaletteHelper;
 import com.liskovsoft.smartyoutubetv2.common.utils.ThemePaletteHelper.M3Palette;
 import com.liskovsoft.smartyoutubetv2.tv.R;
@@ -361,11 +363,33 @@ public class ViewUtil {
     }
 
     /**
-     * Resolves the high-contrast TV secondary text color (#B3BACB by default, or active dynamic palette).
+     * Returns true when the redesigned Android TV UI setting is enabled (defaults to false / classic UI).
+     */
+    public static boolean isTvRedesignEnabled(Context context) {
+        return context != null && MainUIData.instance(context).isTvRedesignEnabled();
+    }
+
+    /**
+     * Applies the TV redesign theme overlay when enabled.
+     */
+    public static void applyTvRedesignThemeOverlay(Activity activity, boolean isPlayer) {
+        if (activity != null && isTvRedesignEnabled(activity)) {
+            activity.getTheme().applyStyle(
+                    isPlayer ? R.style.TvRedesign_ThemeOverlay_Player : R.style.TvRedesign_ThemeOverlay_Browse,
+                    true);
+        }
+    }
+
+    /**
+     * Resolves the high-contrast TV secondary text color (#B3BACB when TV redesign is active,
+     * or classic m3OnSurfaceVariant otherwise).
      */
     public static int getTvOnSurfaceVariantColor(Context context) {
         if (context == null) {
             return Color.TRANSPARENT;
+        }
+        if (!isTvRedesignEnabled(context)) {
+            return getThemeColor(context, R.attr.m3OnSurfaceVariant, R.color.m3_on_surface_variant);
         }
         M3Palette palette = ThemePaletteHelper.getActivePalette(context);
         if (palette != null && palette.overrideSurfaces) {
@@ -375,13 +399,14 @@ public class ViewUtil {
     }
 
     /**
-     * Returns the unified TV 3dp focus outline stroke width in pixels.
+     * Returns the TV 3dp focus stroke width when TV redesign is active, or classic 2dp otherwise.
      */
     public static int getTvFocusStrokePx(Context context) {
         if (context == null) {
             return 0;
         }
-        return context.getResources().getDimensionPixelSize(R.dimen.tv_focus_stroke_width);
+        return context.getResources().getDimensionPixelSize(
+                isTvRedesignEnabled(context) ? R.dimen.tv_focus_stroke_width : R.dimen.m3_focus_stroke_width);
     }
 
     /**

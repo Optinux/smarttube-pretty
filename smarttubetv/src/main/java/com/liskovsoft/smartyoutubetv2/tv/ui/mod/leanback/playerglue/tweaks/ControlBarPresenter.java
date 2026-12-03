@@ -23,6 +23,7 @@ import androidx.leanback.widget.Action;
 import androidx.leanback.widget.ObjectAdapter;
 import androidx.leanback.widget.Presenter;
 import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.playerglue.tooltips.ControlButtonPresenterSelector;
+import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 /**
  * A presenter that assumes a LinearLayout container for a series
@@ -95,6 +96,12 @@ class ControlBarPresenter extends Presenter {
             if (mControlBar == null) {
                 throw new IllegalStateException("Couldn't find control_bar");
             }
+            if (ViewUtil.isTvRedesignEnabled(rootView.getContext())) {
+                float density = rootView.getResources().getDisplayMetrics().density;
+                int padH = Math.round(4f * density);
+                int padV = Math.round(6f * density);
+                mControlBar.setPaddingRelative(padH, padV, padH, padV);
+            }
             mControlBar.setDefaultFocusToMiddle(mDefaultFocusToMiddle);
             mControlBar.setFocusRecovery(mFocusRecovery);
             mControlBar.setSharedFocusEnabled(mIsSharedFocusEnabled);
@@ -140,6 +147,9 @@ class ControlBarPresenter extends Presenter {
         int getMinChildGap(Context context) {
             int dimenGap = context.getResources().getDimensionPixelSize(
                     com.liskovsoft.smartyoutubetv2.tv.R.dimen.player_control_button_gap);
+            if (!ViewUtil.isTvRedesignEnabled(context)) {
+                return dimenGap;
+            }
             int minTvGap = Math.round(12f * context.getResources().getDisplayMetrics().density);
             return Math.max(dimenGap, minTvGap);
         }

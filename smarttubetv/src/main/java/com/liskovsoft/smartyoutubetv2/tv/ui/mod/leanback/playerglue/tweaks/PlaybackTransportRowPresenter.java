@@ -570,31 +570,49 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
             if (mThumbsBarTitle != null) {
                 Context context = rootView.getContext();
                 float density = context.getResources().getDisplayMetrics().density;
-                int hPad = Math.round(12 * density);
                 int vPad = Math.round(6 * density);
-                mThumbsBarTitle.setPadding(hPad, vPad, hPad, vPad);
-                mThumbsBarTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-                int surfaceContainerHigh = ViewUtil.getThemeColor(
-                        context,
-                        com.liskovsoft.smartyoutubetv2.tv.R.attr.m3SurfaceContainerHigh,
-                        com.liskovsoft.smartyoutubetv2.tv.R.color.m3_grey_surface_container_high);
-                int onSurface = ViewUtil.getThemeColor(
-                        context,
-                        com.liskovsoft.smartyoutubetv2.tv.R.attr.m3OnSurface,
-                        com.liskovsoft.smartyoutubetv2.tv.R.color.m3_on_surface);
-                int outlineVariant = ViewUtil.getThemeColor(
-                        context,
-                        com.liskovsoft.smartyoutubetv2.tv.R.attr.m3OutlineVariant,
-                        com.liskovsoft.smartyoutubetv2.tv.R.color.m3_grey_outline_variant);
-                int pillBg = Color.argb(
-                        236, Color.red(surfaceContainerHigh), Color.green(surfaceContainerHigh), Color.blue(surfaceContainerHigh));
                 int pillRadius = context.getResources().getDimensionPixelSize(
                         com.liskovsoft.smartyoutubetv2.tv.R.dimen.m3_pill_corner_radius);
-                int hairlinePx = context.getResources().getDimensionPixelSize(
-                        com.liskovsoft.smartyoutubetv2.tv.R.dimen.m3_hairline_stroke_width);
-                mThumbsBarTitle.setBackground(ViewUtil.createRoundedDrawable(
-                        pillBg, outlineVariant, hairlinePx, pillRadius));
-                mThumbsBarTitle.setTextColor(onSurface);
+                if (ViewUtil.isTvRedesignEnabled(context)) {
+                    int hPad = Math.round(12 * density);
+                    mThumbsBarTitle.setPadding(hPad, vPad, hPad, vPad);
+                    mThumbsBarTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+                    int surfaceContainerHigh = ViewUtil.getThemeColor(
+                            context,
+                            com.liskovsoft.smartyoutubetv2.tv.R.attr.m3SurfaceContainerHigh,
+                            com.liskovsoft.smartyoutubetv2.tv.R.color.m3_grey_surface_container_high);
+                    int onSurface = ViewUtil.getThemeColor(
+                            context,
+                            com.liskovsoft.smartyoutubetv2.tv.R.attr.m3OnSurface,
+                            com.liskovsoft.smartyoutubetv2.tv.R.color.m3_on_surface);
+                    int outlineVariant = ViewUtil.getThemeColor(
+                            context,
+                            com.liskovsoft.smartyoutubetv2.tv.R.attr.m3OutlineVariant,
+                            com.liskovsoft.smartyoutubetv2.tv.R.color.m3_grey_outline_variant);
+                    int pillBg = Color.argb(
+                            236, Color.red(surfaceContainerHigh), Color.green(surfaceContainerHigh), Color.blue(surfaceContainerHigh));
+                    int hairlinePx = context.getResources().getDimensionPixelSize(
+                            com.liskovsoft.smartyoutubetv2.tv.R.dimen.m3_hairline_stroke_width);
+                    mThumbsBarTitle.setBackground(ViewUtil.createRoundedDrawable(
+                            pillBg, outlineVariant, hairlinePx, pillRadius));
+                    mThumbsBarTitle.setTextColor(onSurface);
+                } else {
+                    int hPad = (int) (16 * density);
+                    mThumbsBarTitle.setPadding(hPad, vPad, hPad, vPad);
+                    int secondaryContainer = ViewUtil.getThemeColor(
+                            context,
+                            com.liskovsoft.smartyoutubetv2.tv.R.attr.m3SecondaryContainer,
+                            com.liskovsoft.smartyoutubetv2.tv.R.color.m3_grey_secondary_container);
+                    int onSecondaryContainer = ViewUtil.getThemeColor(
+                            context,
+                            com.liskovsoft.smartyoutubetv2.tv.R.attr.m3OnSecondaryContainer,
+                            com.liskovsoft.smartyoutubetv2.tv.R.color.m3_on_surface);
+                    int pillBg = Color.argb(
+                            236, Color.red(secondaryContainer), Color.green(secondaryContainer), Color.blue(secondaryContainer));
+                    mThumbsBarTitle.setBackground(ViewUtil.createRoundedDrawable(
+                            pillBg, 0, 0, pillRadius));
+                    mThumbsBarTitle.setTextColor(onSecondaryContainer);
+                }
                 if (Build.VERSION.SDK_INT >= 21) {
                     mThumbsBarTitle.setFontFeatureSettings("tnum");
                 }
@@ -1075,14 +1093,15 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
     public void onReappear(RowPresenter.ViewHolder rowViewHolder) {
         ViewHolder vh = (ViewHolder) rowViewHolder;
         boolean hadFocus = vh.view.hasFocus();
-        if (hadFocus || vh.mInSeek || vh.mControlsMode != ViewHolder.CONTROLS_MODE_FULL) {
+        boolean tvRedesign = ViewUtil.isTvRedesignEnabled(vh.view.getContext());
+        if (hadFocus || (tvRedesign && (vh.mInSeek || vh.mControlsMode != ViewHolder.CONTROLS_MODE_FULL))) {
             // Reset position in mode 'Seek with confirmation (play while seeking)'
             vh.stopSeek(Build.VERSION.SDK_INT >= 21
                     ? !vh.mProgressBar.isAccessibilityFocused() : true);
 
             // player controls hidden
             vh.setControlsMode(ViewHolder.CONTROLS_MODE_FULL);
-            if (hadFocus) {
+            if (!tvRedesign || hadFocus) {
                 vh.mProgressBar.requestFocus();
             }
         }
@@ -1104,8 +1123,10 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
 
     @Override
     protected RowPresenter.ViewHolder createRowViewHolder(ViewGroup parent) {
-        View v = LayoutInflater.from(parent.getContext()).inflate(
-                com.liskovsoft.smartyoutubetv2.tv.R.layout.lb_playback_transport_controls_row, parent, false);
+        int layoutResId = ViewUtil.isTvRedesignEnabled(parent.getContext())
+                ? com.liskovsoft.smartyoutubetv2.tv.R.layout.tv_lb_playback_transport_controls_row
+                : com.liskovsoft.smartyoutubetv2.tv.R.layout.lb_playback_transport_controls_row;
+        View v = LayoutInflater.from(parent.getContext()).inflate(layoutResId, parent, false);
         ViewHolder vh = new ViewHolder(v, mDescriptionPresenter);
         initRow(vh);
         return vh;

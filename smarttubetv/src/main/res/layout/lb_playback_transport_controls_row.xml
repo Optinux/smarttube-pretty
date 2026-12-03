@@ -15,15 +15,12 @@
 
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:clipChildren="false"
-        android:clipToPadding="false" >
+        android:layout_height="match_parent" >
         <LinearLayout
             android:id="@+id/controls_card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
-            android:clipChildren="false"
             android:clipToPadding="false"
             android:paddingStart="?attr/browsePaddingStart"
             android:paddingEnd="?attr/browsePaddingEnd"
@@ -53,8 +50,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
-            android:clipChildren="false"
-            android:clipToPadding="false"
             android:orientation="vertical"
             android:layout_marginBottom="@dimen/lb_playback_transport_thumbs_bottom_margin" >
             <com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.playerglue.seekpreview.ThumbsBar
@@ -68,15 +63,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center_horizontal"
-                android:layout_marginTop="10dp"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                android:paddingTop="6dp"
-                android:paddingBottom="6dp"
-                android:textSize="15sp"
+                android:layout_marginTop="8dp"
                 android:textColor="?attr/m3OnSurface"
-                android:fontFeatureSettings="tnum"
-                tools:targetApi="21"
                 tools:text="12:34"
                 style="?attr/playbackControlsTimeStyle" />
         </LinearLayout>
@@ -141,10 +129,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_alignParentEnd="true"
-                    android:textColor="@color/tv_on_surface_variant"
-                    android:textSize="14sp"
-                    android:fontFeatureSettings="tnum"
-                    tools:targetApi="21"
+                    android:textColor="?attr/m3OnSurfaceVariant"
+                    android:textSize="13sp"
                     style="?attr/playbackControlsTimeStyle" />
                 <com.liskovsoft.smartyoutubetv2.tv.ui.widgets.time.DateTimeView
                     android:id="@+id/date_time"
@@ -152,10 +138,8 @@
                     android:layout_height="wrap_content"
                     android:layout_alignParentEnd="true"
                     android:layout_below="@+id/quality_info"
-                    android:textColor="@color/tv_on_surface_variant"
-                    android:textSize="14sp"
-                    android:fontFeatureSettings="tnum"
-                    tools:targetApi="21"
+                    android:textColor="?attr/m3OnSurfaceVariant"
+                    android:textSize="13sp"
                     style="?attr/playbackControlsTimeStyle" />
             </RelativeLayout>
         </RelativeLayout>
@@ -163,9 +147,9 @@
         <com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.misc.SeekBar
             android:id="@+id/playback_progress"
             android:layout_width="match_parent"
-            android:layout_height="32dp"
-            android:layout_marginTop="4dp"
-            android:layout_marginBottom="4dp"
+            android:layout_height="@dimen/lb_playback_transport_progressbar_height"
+            android:layout_marginTop="2dp"
+            android:layout_marginBottom="2dp"
             android:focusable="true"
             android:focusableInTouchMode="true" />
 
@@ -199,10 +183,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_alignParentEnd="true"
-                    android:textColor="@color/tv_on_surface_variant"
-                    android:textSize="14sp"
-                    android:fontFeatureSettings="tnum"
-                    tools:targetApi="21"
+                    android:textColor="?attr/m3OnSurfaceVariant"
+                    android:textSize="13sp"
                     style="?attr/playbackControlsTimeStyle" />
 
                 <RelativeLayout android:id="@+id/current_time_wrapper"
@@ -218,10 +200,7 @@
                         android:layout_height="wrap_content"
                         android:layout_toStartOf="@+id/separate_time"
                         android:layout_marginStart="@dimen/lb_playback_transport_time_margin"
-                        android:textSize="@dimen/lb_playback_controls_time_text_size"
                         android:textColor="?attr/m3OnSurface"
-                        android:fontFeatureSettings="tnum"
-                        tools:targetApi="21"
                         style="?attr/playbackControlsTimeStyle" />
 
                     <TextView
@@ -231,8 +210,7 @@
                         android:text="@string/lb_playback_time_separator"
                         android:layout_toStartOf="@+id/total_time"
                         android:layout_marginStart="@dimen/lb_playback_transport_time_margin"
-                        android:textSize="@dimen/lb_playback_controls_time_text_size"
-                        android:textColor="@color/tv_on_surface_variant"
+                        android:textColor="?attr/m3OnSurfaceVariant"
                         style="?attr/playbackControlsTimeStyle" />
 
                     <TextView
@@ -241,10 +219,7 @@
                         android:layout_height="wrap_content"
                         android:layout_alignParentEnd="true"
                         android:layout_marginStart="@dimen/lb_playback_transport_time_margin"
-                        android:textSize="@dimen/lb_playback_controls_time_text_size"
                         android:textColor="?attr/m3OnSurface"
-                        android:fontFeatureSettings="tnum"
-                        tools:targetApi="21"
                         style="?attr/playbackControlsTimeStyle" />
                 </RelativeLayout>
             </RelativeLayout>

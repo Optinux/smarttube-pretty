@@ -5,7 +5,6 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
-import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -74,15 +73,17 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
         mResultsPresenter = new CustomListRowPresenter();
         mResultsPresenter.enableChildRoundedCorners(getMainUIData().isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS));
         mResultsAdapter = new ArrayObjectAdapter(mResultsPresenter);
-        mResultsAdapter.registerObserver(new ObjectAdapter.DataObserver() {
-            @Override
-            public void onChanged() {
-                View root = getView();
-                if (root != null) {
-                    root.post(() -> syncSearchBarNextFocusDown());
+        if (ViewUtil.isTvRedesignEnabled(getContext())) {
+            mResultsAdapter.registerObserver(new ObjectAdapter.DataObserver() {
+                @Override
+                public void onChanged() {
+                    View root = getView();
+                    if (root != null) {
+                        root.post(() -> syncSearchBarNextFocusDown());
+                    }
                 }
-            }
-        });
+            });
+        }
         mTagsPresenter = new TagPresenter();
         mSearchTagsAdapter = new TagAdapter(getContext(), mTagsPresenter, "");
         setSearchResultProvider(this);
@@ -95,7 +96,9 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
 
         if (root != null) {
             mProgressBarManager.setRootView((ViewGroup) root);
-            configureSearchBarM3(root);
+            if (ViewUtil.isTvRedesignEnabled(root.getContext())) {
+                configureSearchBarM3(root);
+            }
         }
 
         return root;
@@ -106,18 +109,19 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
         super.onStart();
         mIsStopping = false;
 
-        RowsSupportFragment rowsFragment = getRowsSupportFragment();
-        if (rowsFragment != null && rowsFragment.getVerticalGridView() != null) {
-            VerticalGridView list = rowsFragment.getVerticalGridView();
-            list.setClipChildren(false);
-            list.setClipToPadding(false);
+        if (ViewUtil.isTvRedesignEnabled(getContext())) {
+            RowsSupportFragment rowsFragment = getRowsSupportFragment();
+            if (rowsFragment != null && rowsFragment.getVerticalGridView() != null) {
+                VerticalGridView list = rowsFragment.getVerticalGridView();
+                list.setClipChildren(false);
+                list.setClipToPadding(false);
+            }
+            syncSearchBarNextFocusDown();
         }
-        syncSearchBarNextFocusDown();
     }
 
     private void configureSearchBarM3(View root) {
         Context context = root.getContext();
-        float density = context.getResources().getDisplayMetrics().density;
         int safeH = context.getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_horizontal);
         int safeV = context.getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_vertical);
 
@@ -149,8 +153,6 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
         if (searchBar == null) {
             return;
         }
-        searchBar.setClipChildren(false);
-        searchBar.setClipToPadding(false);
         ViewGroup.LayoutParams rawLp = searchBar.getLayoutParams();
         if (rawLp instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) rawLp;
@@ -162,6 +164,8 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
             lp.bottomMargin = 0;
             searchBar.setLayoutParams(lp);
         }
+
+        ChannelHeaderPresenter.applyRedesignedSearchBarLayout(searchBar, 56);
 
         int surfaceHigh = ViewUtil.getThemeColor(context, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
         int surfaceHighest = ViewUtil.getThemeColor(context, R.attr.m3SurfaceContainerHighest, R.color.m3_grey_surface_container_highest);
@@ -175,21 +179,15 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
 
         View searchBarItems = searchBar.findViewById(R.id.lb_search_bar_items);
         SearchEditText searchTextEditor = searchBar.findViewById(R.id.lb_search_text_editor);
-        if (searchTextEditor != null) {
-            searchTextEditor.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-            searchTextEditor.setTextColor(onSurface);
-            searchTextEditor.setHintTextColor(tvOnSurfaceVariant);
-        }
         if (searchBarItems != null) {
-            int pillHeight = Math.round(56 * density);
-            ViewUtil.setDimensions(searchBarItems, ViewGroup.LayoutParams.MATCH_PARENT, pillHeight);
-            searchBarItems.setMinimumHeight(pillHeight);
             boolean initiallyFocused = searchTextEditor != null && searchTextEditor.hasFocus();
             ChannelHeaderPresenter.applySearchPillState(searchBarItems, initiallyFocused, surfaceHigh, surfaceHighest,
                     outline, outlineVariant, focusStrokePx, hairlineStrokePx, pillRadius, false);
         }
         if (searchTextEditor != null) {
             ChannelHeaderPresenter.chainFocusListener(searchTextEditor, (v, focused) -> {
+                searchTextEditor.setTextColor(onSurface);
+                searchTextEditor.setHintTextColor(tvOnSurfaceVariant);
                 if (searchBarItems != null) {
                     // Reset focus-state tag so the 3dp TV focus transition animates cleanly after super's 2dp pass.
                     searchBarItems.setTag(R.id.m3_focus_state_tag, !focused);
@@ -215,6 +213,9 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
      * Keeps all SearchBar controls mapped to the results list when visible so D-pad Down never traps.
      */
     protected void syncSearchBarNextFocusDown() {
+        if (!ViewUtil.isTvRedesignEnabled(getContext())) {
+            return;
+        }
         View root = getView();
         if (root == null) {
             return;

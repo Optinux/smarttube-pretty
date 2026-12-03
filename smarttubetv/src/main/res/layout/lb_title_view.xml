@@ -26,26 +26,20 @@
     <LinearLayout android:layout_width="wrap_content"
                   android:layout_height="wrap_content"
                   android:orientation="horizontal"
-                  android:gravity="center_vertical"
-                  android:clipChildren="false"
-                  android:clipToPadding="false"
                   android:layout_gravity="center_vertical|start">
         <androidx.leanback.widget.SearchOrbView
             android:id="@+id/title_orb"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_height="wrap_content"
+            android:layout_width="wrap_content"
             android:transitionGroup="true"
             android:layout_gravity="center_vertical|start"
             android:nextFocusRight="@id/account_orb"
-            app:searchOrbColor="?attr/m3OrbBackground"
-            app:searchOrbBrightColor="?attr/m3OrbFocusedBackground"
-            app:searchOrbIconColor="?attr/m3OrbIconColor"
             android:visibility="invisible" />
 
         <com.liskovsoft.smartyoutubetv2.tv.ui.widgets.search.LongClickSearchOrbView
             android:id="@+id/account_orb"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:transitionGroup="true"
             android:layout_marginStart="@dimen/search_bar_right_items_margin"
             android:nextFocusLeft="@id/title_orb"
@@ -58,8 +52,8 @@
 
         <androidx.leanback.widget.SearchOrbView
             android:id="@+id/language_orb"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:transitionGroup="true"
             android:layout_marginStart="@dimen/search_bar_right_items_margin"
             android:nextFocusLeft="@id/account_orb"
@@ -72,8 +66,8 @@
 
         <androidx.leanback.widget.SearchOrbView
             android:id="@+id/exit_pip"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:transitionGroup="true"
             android:layout_marginStart="@dimen/search_bar_right_items_margin"
             android:nextFocusLeft="@id/language_orb"
@@ -89,13 +83,11 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/search_bar_right_items_margin"
             android:layout_gravity="center_vertical"
-            android:gravity="center_vertical"
             android:fontFamily="sans-serif-medium"
-            android:includeFontPadding="false"
             android:maxWidth="280dp"
-            android:singleLine="true"
             android:textSize="15sp"
             android:textColor="?attr/m3OnSurface"
+            style="?attr/browseTitleTextStyle"
             android:ellipsize="marquee"
             android:visibility="gone" />
     </LinearLayout>

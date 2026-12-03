@@ -76,7 +76,9 @@ public class VideoGridFragment extends GridFragment implements VideoSection {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        applySafeGridLayout();
+        if (ViewUtil.isTvRedesignEnabled(getContext())) {
+            applySafeGridLayout();
+        }
         if (savedInstanceState == null) {
             M3Motion.animateEnter(view, 12f * getResources().getDisplayMetrics().density, 0f);
         }
@@ -85,13 +87,18 @@ public class VideoGridFragment extends GridFragment implements VideoSection {
     @Override
     public void onResume() {
         super.onResume();
-        syncGridSelection();
+        if (ViewUtil.isTvRedesignEnabled(getContext())) {
+            syncGridSelection();
+        }
     }
 
     /**
      * Enforces overscan-safe grid padding, unified 20dp gutters, and unclipped focus rings/zooms.
      */
     protected void applySafeGridLayout() {
+        if (!ViewUtil.isTvRedesignEnabled(getContext())) {
+            return;
+        }
         VerticalGridView browseGrid = getBrowseGrid();
         if (browseGrid == null) {
             return;

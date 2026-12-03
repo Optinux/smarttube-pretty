@@ -190,15 +190,17 @@ public class LeanbackListPreferenceDialogFragment extends LeanbackPreferenceDial
             if (messageView != null) {
                 messageView.setFocusable(true);
                 messageView.setVisibility(View.VISIBLE);
-                messageView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-                messageView.setTextColor(ViewUtil.getThemeColor(
-                        messageView.getContext(),
-                        com.liskovsoft.smartyoutubetv2.tv.R.attr.m3OnSurface,
-                        com.liskovsoft.smartyoutubetv2.tv.R.color.m3_on_surface));
-                messageView.setLinkTextColor(ViewUtil.getThemeColor(
-                        messageView.getContext(),
-                        com.liskovsoft.smartyoutubetv2.tv.R.attr.m3Primary,
-                        com.liskovsoft.smartyoutubetv2.tv.R.color.m3_grey_primary));
+                if (ViewUtil.isTvRedesignEnabled(messageView.getContext())) {
+                    messageView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+                    messageView.setTextColor(ViewUtil.getThemeColor(
+                            messageView.getContext(),
+                            com.liskovsoft.smartyoutubetv2.tv.R.attr.m3OnSurface,
+                            com.liskovsoft.smartyoutubetv2.tv.R.color.m3_on_surface));
+                    messageView.setLinkTextColor(ViewUtil.getThemeColor(
+                            messageView.getContext(),
+                            com.liskovsoft.smartyoutubetv2.tv.R.attr.m3Primary,
+                            com.liskovsoft.smartyoutubetv2.tv.R.color.m3_grey_primary));
+                }
                 messageView.setText(message);
 
                 LinkifyCompat.addLinks(messageView, LinkifyCompat.WEB_URLS | LinkifyCompat.TIME_CODES, new LinkifyClickHandler() {
@@ -380,7 +382,7 @@ public class LeanbackListPreferenceDialogFragment extends LeanbackPreferenceDial
     }
 
     protected static void applyListItemTitleStyle(Context context, @Nullable TextView titleView) {
-        if (context == null || titleView == null) {
+        if (context == null || titleView == null || !ViewUtil.isTvRedesignEnabled(context)) {
             return;
         }
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);

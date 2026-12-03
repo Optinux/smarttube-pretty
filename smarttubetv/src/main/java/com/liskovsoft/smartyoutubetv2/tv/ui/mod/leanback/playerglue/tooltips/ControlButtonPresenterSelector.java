@@ -161,12 +161,16 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
                     com.liskovsoft.smartyoutubetv2.tv.R.attr.m3Outline,
                     com.liskovsoft.smartyoutubetv2.tv.R.color.m3_grey_outline);
 
-            int defaultFill = ColorUtils.setAlphaComponent(surfaceColor, isPrimary ? 195 : 175);
+            boolean tvRedesign = ViewUtil.isTvRedesignEnabled(context);
+            int defaultFill = ColorUtils.setAlphaComponent(surfaceColor, isPrimary ? 195 : (tvRedesign ? 175 : 170));
             int activeDefaultFill = ColorUtils.setAlphaComponent(secondaryContainer, 224);
             int focusedFill = ColorUtils.setAlphaComponent(
-                    isPrimary ? primaryContainer : secondaryContainer, 245);
-            int focusedTint = isPrimary ? onPrimaryContainer : onSecondaryContainer;
-            int activeFocusedFill = ColorUtils.setAlphaComponent(primaryContainer, 245);
+                    (isPrimary || !tvRedesign) ? primaryContainer : secondaryContainer, tvRedesign ? 245 : 242);
+            int focusedTint = (isPrimary || !tvRedesign) ? onPrimaryContainer : onSecondaryContainer;
+            int activeFocusedFill = tvRedesign
+                    ? ColorUtils.setAlphaComponent(primaryContainer, 245)
+                    : focusedFill;
+            int activeFocusedTint = tvRedesign ? onPrimaryContainer : focusedTint;
             int heroDefaultFill = ColorUtils.setAlphaComponent(primaryContainer, 232);
             int heroFocusedFill = ColorUtils.setAlphaComponent(primary, 248);
 
@@ -188,7 +192,7 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
                     outline,
                     onSurface,
                     focusedTint,
-                    onPrimaryContainer,
+                    activeFocusedTint,
                     heroDefaultFill,
                     heroFocusedFill,
                     onPrimaryContainer,
@@ -198,27 +202,31 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
                     squircleRadius);
             vh.mFocusListener = listener;
             vh.mFocusableView.setOnFocusChangeListener(listener);
-            vh.mFocusableView.setOnTouchListener((v, event) -> {
-                int action = event.getActionMasked();
-                float baseScale = listener.getCurrentRestingScale();
-                if (action == MotionEvent.ACTION_DOWN) {
-                    M3Motion.animatePressScale(vh.view, true, baseScale);
-                } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                    M3Motion.animatePressScale(vh.view, false, baseScale);
-                }
-                return false;
-            });
-            vh.mFocusableView.setOnKeyListener((v, keyCode, event) -> {
-                if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
+            if (tvRedesign) {
+                vh.mFocusableView.setOnTouchListener((v, event) -> {
+                    int action = event.getActionMasked();
                     float baseScale = listener.getCurrentRestingScale();
-                    if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                    if (action == MotionEvent.ACTION_DOWN) {
                         M3Motion.animatePressScale(vh.view, true, baseScale);
-                    } else if (event.getAction() == KeyEvent.ACTION_UP) {
+                    } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                         M3Motion.animatePressScale(vh.view, false, baseScale);
                     }
-                }
-                return false;
-            });
+                    return false;
+                });
+                vh.mFocusableView.setOnKeyListener((v, keyCode, event) -> {
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
+                        float baseScale = listener.getCurrentRestingScale();
+                        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                            M3Motion.animatePressScale(vh.view, true, baseScale);
+                        } else if (event.getAction() == KeyEvent.ACTION_UP) {
+                            M3Motion.animatePressScale(vh.view, false, baseScale);
+                        }
+                    }
+                    return false;
+                });
+            } else {
+                M3Motion.attachPressFeedback(vh.mFocusableView, M3Motion.FOCUS_SCALE_ICON);
+            }
             listener.syncImmediate(false);
         }
 

@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
-        <shape android:dither="true">
+        <shape>
             <gradient
                 android:angle="90"
                 android:centerY="0.45"
-                android:startColor="@color/tv_scrim_bottom"
-                android:centerColor="@color/tv_scrim_mid"
-                android:endColor="@color/tv_scrim_transparent"
+                android:startColor="@color/m3_scrim_bottom"
+                android:centerColor="@color/m3_scrim_mid"
+                android:endColor="@color/m3_scrim_top"
                 android:type="linear" />
         </shape>
     </item>

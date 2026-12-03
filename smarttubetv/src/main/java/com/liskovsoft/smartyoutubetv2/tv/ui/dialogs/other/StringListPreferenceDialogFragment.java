@@ -46,7 +46,12 @@ public class StringListPreferenceDialogFragment extends LeanbackListPreferenceDi
                     false);
             ViewHolder holder = new ViewHolder(view, this);
             applyDynamicButtonTint(context, holder.getWidgetView());
-            applyListItemTitleStyle(context, holder.getTitleView());
+            if (ViewUtil.isTvRedesignEnabled(context)) {
+                applyListItemTitleStyle(context, holder.getTitleView());
+            } else if (holder.getTitleView() != null) {
+                holder.getTitleView().setTextColor(
+                        ViewUtil.getThemeColor(context, R.attr.m3OnSurface, R.color.m3_on_surface));
+            }
             return holder;
         }
 

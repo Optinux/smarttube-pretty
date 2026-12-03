@@ -109,7 +109,7 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
     }
 
     private void setupDrawerScrim(View root) {
-        if (root == null) {
+        if (root == null || !ViewUtil.isTvRedesignEnabled(root.getContext())) {
             return;
         }
         ViewGroup browseFrame = root.findViewById(R.id.browse_frame);
@@ -539,7 +539,7 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
     }
 
     private void updateDrawerScrim(boolean showingHeaders, boolean animate) {
-        if (mDrawerScrimView == null) {
+        if (mDrawerScrimView == null || !ViewUtil.isTvRedesignEnabled(getContext())) {
             return;
         }
         mDrawerScrimView.animate().cancel();

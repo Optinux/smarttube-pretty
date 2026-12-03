@@ -8,6 +8,7 @@ import com.liskovsoft.sharedutils.helpers.MessageHelpers;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.tv.ui.common.LeanbackActivity;
+import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 public class BrowseActivity extends LeanbackActivity {
     private static final String TAG = BrowseActivity.class.getSimpleName();
@@ -38,6 +39,7 @@ public class BrowseActivity extends LeanbackActivity {
         if (browseThemeResId > 0) {
             setTheme(browseThemeResId);
         }
+        ViewUtil.applyTvRedesignThemeOverlay(this, false);
         applyDynamicWindowBackground();
     }
 }

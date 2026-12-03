@@ -17,6 +17,9 @@ public class CustomListRowPresenter extends ListRowPresenter {
     @Override
     protected void initializeRowViewHolder(RowPresenter.ViewHolder holder) {
         super.initializeRowViewHolder(holder);
+        if (holder.view == null || !ViewUtil.isTvRedesignEnabled(holder.view.getContext())) {
+            return;
+        }
         if (holder.view instanceof ViewGroup) {
             ViewGroup rowView = (ViewGroup) holder.view;
             rowView.setClipChildren(false);

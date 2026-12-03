@@ -18,6 +18,7 @@ import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeaderPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeaderPresenter.ChannelHeaderCallback;
 import com.liskovsoft.smartyoutubetv2.tv.ui.browse.video.MultipleRowsFragment;
 import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.misc.ProgressBarManager;
+import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 import com.liskovsoft.googlecommon.common.helpers.YouTubeHelper;
 
 public class ChannelFragment extends MultipleRowsFragment implements ChannelView {
@@ -58,11 +59,23 @@ public class ChannelFragment extends MultipleRowsFragment implements ChannelView
 
                 @Override
                 public String getChannelTitle() {
-                    return Helpers.toString(YouTubeHelper.createInfo(getChannelName(), getChannelMetadata()));
+                    if (mChannelPresenter.getChannel() == null) {
+                        return Helpers.startsWith(mChannelPresenter.getChannelId(), "@") ? mChannelPresenter.getChannelId() : null;
+                    }
+
+                    String author = mChannelPresenter.getChannel().getAuthor();
+                    String title = mChannelPresenter.getChannel().getTitle();
+                    String subs = mChannelPresenter.getChannel().subscriberCount;
+
+                    return Helpers.toString(YouTubeHelper.createInfo(Helpers.firstNonNull(author, title), subs));
                 }
 
                 @Override
                 public String getChannelName() {
+                    if (!ViewUtil.isTvRedesignEnabled(getContext())) {
+                        return getChannelTitle();
+                    }
+
                     if (mChannelPresenter.getChannel() == null) {
                         return Helpers.startsWith(mChannelPresenter.getChannelId(), "@") ? mChannelPresenter.getChannelId() : null;
                     }
@@ -74,7 +87,7 @@ public class ChannelFragment extends MultipleRowsFragment implements ChannelView
 
                 @Override
                 public String getChannelMetadata() {
-                    if (mChannelPresenter.getChannel() == null) {
+                    if (!ViewUtil.isTvRedesignEnabled(getContext()) || mChannelPresenter.getChannel() == null) {
                         return null;
                     }
 
@@ -141,7 +154,7 @@ public class ChannelFragment extends MultipleRowsFragment implements ChannelView
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        if (getVerticalGridView() != null) {
+        if (ViewUtil.isTvRedesignEnabled(getContext()) && getVerticalGridView() != null) {
             getVerticalGridView().setClipChildren(false);
             getVerticalGridView().setClipToPadding(false);
         }
@@ -156,8 +169,10 @@ public class ChannelFragment extends MultipleRowsFragment implements ChannelView
     @Override
     public void update(VideoGroup group) {
         super.update(group);
-        refreshChannelHeaderText();
-        focusInitialContentIfNeeded();
+        if (ViewUtil.isTvRedesignEnabled(getContext())) {
+            refreshChannelHeaderText();
+            focusInitialContentIfNeeded();
+        }
     }
 
     private void refreshChannelHeaderText() {
