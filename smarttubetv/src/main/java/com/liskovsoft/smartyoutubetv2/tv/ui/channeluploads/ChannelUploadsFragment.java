@@ -116,7 +116,7 @@ public class ChannelUploadsFragment extends VideoGridFragment implements Channel
 
     private void restoreFocusIfNeeded() {
         VerticalGridView browseGrid = getBrowseGrid();
-        if (browseGrid == null || getView() == null || getAdapter() == null || getAdapter().isEmpty()) {
+        if (browseGrid == null || getView() == null || getAdapter() == null || getAdapter().size() == 0) {
             return;
         }
         if (getView().findFocus() == null) {
