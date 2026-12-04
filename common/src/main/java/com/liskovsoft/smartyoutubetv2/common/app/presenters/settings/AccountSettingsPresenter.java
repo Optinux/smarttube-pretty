@@ -90,10 +90,8 @@ public class AccountSettingsPresenter extends BasePresenter<Void> {
                 getContext().getString(R.string.dialog_account_none), optionItem -> {
                     AccountSelectionPresenter.instance(getContext()).selectAccount(null);
                     settingsPresenter.closeDialog();
-                }, true
+                }, getSignInService().getSelectedAccount() == null
         ));
-
-        CharSequence accountName = " (" + getContext().getString(R.string.dialog_account_none) + ")";
 
         int index = -1;
 
@@ -106,10 +104,6 @@ public class AccountSettingsPresenter extends BasePresenter<Void> {
                         settingsPresenter.closeDialog();
                     }, account.isSelected()
             ));
-
-            if (account.isSelected()) {
-                accountName = " (" + getSimpleName(account) + ")";
-            }
         }
 
         String categoryTitle = getContext().getString(R.string.dialog_account_list);
@@ -182,10 +176,6 @@ public class AccountSettingsPresenter extends BasePresenter<Void> {
         }
 
         return format;
-    }
-
-    private String getSimpleName(Account account) {
-        return account.getName() != null ? account.getName() : account.getEmail();
     }
 
     private void removeAccount(Account account) {

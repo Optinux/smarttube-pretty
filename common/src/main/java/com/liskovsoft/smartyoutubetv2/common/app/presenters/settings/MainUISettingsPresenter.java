@@ -14,7 +14,6 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.DeArrowData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData.ColorScheme;
-import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 import com.liskovsoft.smartyoutubetv2.common.utils.AccentColorPickerDialog;
 import com.liskovsoft.smartyoutubetv2.common.utils.ClickbaitRemover;
 import com.liskovsoft.smartyoutubetv2.common.utils.ThemePaletteHelper;
@@ -24,9 +23,25 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MainUISettingsPresenter extends BasePresenter<Void> {
+    public static final float[] QUICK_SCALE_STEPS = {0.8f, 0.9f, 1.0f, 1.1f, 1.2f, 1.3f};
+    public static final int[][] ACCENT_PRESETS = {
+            {R.string.accent_color_crimson, 0xFFFF4E45},
+            {R.string.accent_color_coral, 0xFFFF897D},
+            {R.string.accent_color_orange, 0xFFFFB74D},
+            {R.string.accent_color_amber, 0xFFFFD54F},
+            {R.string.accent_color_sage, 0xFFAED581},
+            {R.string.accent_color_emerald, 0xFF66BB6A},
+            {R.string.accent_color_teal, 0xFF56D6E8},
+            {R.string.accent_color_sky, 0xFF64B5F6},
+            {R.string.accent_color_cobalt, 0xFF9ECAFF},
+            {R.string.accent_color_indigo, 0xFF9FA8DA},
+            {R.string.accent_color_lavender, 0xFFD0BCFF},
+            {R.string.accent_color_pink, 0xFFF48FB1},
+            {R.string.accent_color_mono, 0xFFE2E2E8}
+    };
+
     private final MainUIData mMainUIData;
     private final GeneralData mGeneralData;
-    private final PlayerData mPlayerData;
     private final DeArrowData mDeArrowData;
     private boolean mRestartApp;
     private final Runnable mOnFinish = () -> {
@@ -40,7 +55,6 @@ public class MainUISettingsPresenter extends BasePresenter<Void> {
         super(context);
         mMainUIData = MainUIData.instance(context);
         mGeneralData = GeneralData.instance(context);
-        mPlayerData = PlayerData.instance(context);
         mDeArrowData = DeArrowData.instance(context);
     }
 
@@ -60,14 +74,11 @@ public class MainUISettingsPresenter extends BasePresenter<Void> {
         appendCardPreviews(settingsPresenter);
         appendCardStyle(settingsPresenter);
         appendThumbSource(settingsPresenter);
-        //appendCardTitleLines(settingsPresenter);
         appendChannelSortingCategory(settingsPresenter);
-        //appendPlaylistsCategoryStyle(settingsPresenter);
         appendScaleUI(settingsPresenter);
         if (Build.VERSION.SDK_INT > 19) {
             appendVideoGridScale(settingsPresenter);
         }
-        //appendTimeFormatCategory(settingsPresenter);
         appendMiscCategory(settingsPresenter);
 
         settingsPresenter.showDialog(getContext().getString(R.string.dialog_main_ui), mOnFinish);
@@ -126,24 +137,8 @@ public class MainUISettingsPresenter extends BasePresenter<Void> {
                 },
                 currentAccent == 0));
 
-        int[][] presets = {
-                {R.string.accent_color_crimson, 0xFFFF4E45},
-                {R.string.accent_color_coral, 0xFFFF897D},
-                {R.string.accent_color_orange, 0xFFFFB74D},
-                {R.string.accent_color_amber, 0xFFFFD54F},
-                {R.string.accent_color_sage, 0xFFAED581},
-                {R.string.accent_color_emerald, 0xFF66BB6A},
-                {R.string.accent_color_teal, 0xFF56D6E8},
-                {R.string.accent_color_sky, 0xFF64B5F6},
-                {R.string.accent_color_cobalt, 0xFF9ECAFF},
-                {R.string.accent_color_indigo, 0xFF9FA8DA},
-                {R.string.accent_color_lavender, 0xFFD0BCFF},
-                {R.string.accent_color_pink, 0xFFF48FB1},
-                {R.string.accent_color_mono, 0xFFE2E2E8}
-        };
-
         boolean matchedPreset = false;
-        for (int[] preset : presets) {
+        for (int[] preset : ACCENT_PRESETS) {
             int color = preset[1];
             boolean selected = currentAccent != 0 && currentAccent == color;
             if (selected) {
@@ -211,7 +206,13 @@ public class MainUISettingsPresenter extends BasePresenter<Void> {
                 option -> mMainUIData.setCardTextAutoScrollEnabled(option.isSelected()), mMainUIData.isCardTextAutoScrollEnabled());
 
         OptionItem unlocalizedTitle = UiOptionItem.from(getContext().getString(R.string.card_unlocalized_titles),
-                option -> mMainUIData.setUnlocalizedTitlesEnabled(option.isSelected()), mMainUIData.isUnlocalizedTitlesEnabled());
+                option -> {
+                    mMainUIData.setUnlocalizedTitlesEnabled(option.isSelected());
+                    if (option.isSelected()) {
+                        mDeArrowData.setReplaceTitlesEnabled(false);
+                    }
+                },
+                mMainUIData.isUnlocalizedTitlesEnabled());
 
         OptionItem roundedCardCorners = UiOptionItem.from(getContext().getString(R.string.rounded_card_corners),
                 option -> {
@@ -233,18 +234,6 @@ public class MainUISettingsPresenter extends BasePresenter<Void> {
         options.add(roundedCardCorners);
 
         settingsPresenter.appendCheckedCategory(getContext().getString(R.string.cards_style), options);
-    }
-
-    private void appendCardTitleLines(AppDialogPresenter settingsPresenter) {
-        List<OptionItem> options = new ArrayList<>();
-
-        for (int linesNum : new int[] {1, 2, 3, 4}) {
-            options.add(UiOptionItem.from(String.format("%s", linesNum),
-                    optionItem -> mMainUIData.setCartTitleLinesNum(linesNum),
-                    linesNum == mMainUIData.getCardTitleLinesNum()));
-        }
-
-        settingsPresenter.appendRadioCategory(getContext().getString(R.string.card_title_lines_num), options);
     }
 
     private void appendThumbSource(AppDialogPresenter settingsPresenter) {
@@ -278,21 +267,6 @@ public class MainUISettingsPresenter extends BasePresenter<Void> {
         }
 
         settingsPresenter.appendRadioCategory(getContext().getString(R.string.channels_section_sorting), options);
-    }
-
-    private void appendPlaylistsCategoryStyle(AppDialogPresenter settingsPresenter) {
-        List<OptionItem> options = new ArrayList<>();
-
-        for (int[] pair : new int[][] {
-                {R.string.playlists_style_grid, MainUIData.PLAYLISTS_STYLE_GRID},
-                {R.string.playlists_style_rows, MainUIData.PLAYLISTS_STYLE_ROWS}}) {
-            options.add(UiOptionItem.from(getContext().getString(pair[0]), optionItem -> {
-                mMainUIData.setPlaylistsStyle(pair[1]);
-                BrowsePresenter.instance(getContext()).updatePlaylistsStyle();
-            }, mMainUIData.getPlaylistsStyle() == pair[1]));
-        }
-
-        settingsPresenter.appendRadioCategory(getContext().getString(R.string.playlists_style), options);
     }
 
     private void appendScaleUI(AppDialogPresenter settingsPresenter) {
@@ -337,44 +311,8 @@ public class MainUISettingsPresenter extends BasePresenter<Void> {
         settingsPresenter.appendRadioCategory(getContext().getString(R.string.video_grid_scale), options);
     }
 
-    private void appendTimeFormatCategory(AppDialogPresenter settingsPresenter) {
-        List<OptionItem> options = new ArrayList<>();
-
-        options.add(UiOptionItem.from(
-                getContext().getString(R.string.time_format_24),
-                option -> {
-                    mGeneralData.set24HourLocaleEnabled(true);
-                    mRestartApp = true;
-                },
-                mGeneralData.is24HourLocaleEnabled()));
-
-        options.add(UiOptionItem.from(
-                getContext().getString(R.string.time_format_12),
-                option -> {
-                    mGeneralData.set24HourLocaleEnabled(false);
-                    mRestartApp = true;
-                },
-                !mGeneralData.is24HourLocaleEnabled()));
-
-        settingsPresenter.appendRadioCategory(getContext().getString(R.string.time_format), options);
-    }
-
     private void appendMiscCategory(AppDialogPresenter settingsPresenter) {
         List<OptionItem> options = new ArrayList<>();
-        
-        options.add(UiOptionItem.from(getContext().getString(R.string.card_unlocalized_titles),
-                option -> {
-                    mMainUIData.setUnlocalizedTitlesEnabled(option.isSelected());
-                    mDeArrowData.setReplaceTitlesEnabled(false);
-                },
-                mMainUIData.isUnlocalizedTitlesEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.time_format_24) + " " + getContext().getString(R.string.time_format),
-                option -> {
-                    mGeneralData.set24HourLocaleEnabled(option.isSelected());
-                    mRestartApp = true;
-                },
-                mGeneralData.is24HourLocaleEnabled()));
 
         options.add(UiOptionItem.from(getContext().getString(R.string.app_corner_clock),
                 option -> {
@@ -382,14 +320,6 @@ public class MainUISettingsPresenter extends BasePresenter<Void> {
                     mRestartApp = true;
                 },
                 mGeneralData.isGlobalClockEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.player_corner_clock),
-                option -> mPlayerData.setGlobalClockEnabled(option.isSelected()),
-                mPlayerData.isGlobalClockEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.player_corner_ending_time),
-                option -> mPlayerData.setGlobalEndingTimeEnabled(option.isSelected()),
-                mPlayerData.isGlobalEndingTimeEnabled()));
 
         options.add(UiOptionItem.from(getContext().getString(R.string.channels_old_look),
                 optionItem -> {

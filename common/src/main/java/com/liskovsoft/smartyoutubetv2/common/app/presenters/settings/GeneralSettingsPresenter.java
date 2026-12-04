@@ -7,6 +7,7 @@ import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
 import com.liskovsoft.sharedutils.okhttp.OkHttpManager;
+import com.liskovsoft.sharedutils.prefs.GlobalPreferences;
 import com.liskovsoft.smartyoutubetv2.common.R;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.manager.PlayerConstants;
@@ -108,6 +109,13 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
             }, mSidebarService.isSectionPinned(sectionId)));
         }
 
+        options.add(UiOptionItem.from(getContext().getString(R.string.hide_settings_section),
+                option -> {
+                    mSidebarService.enableSettingsSection(!option.isSelected());
+                    mRestartApp = true;
+                },
+                !mSidebarService.isSettingsSectionEnabled()));
+
         settingsPresenter.appendCheckedCategory(getContext().getString(R.string.side_panel_sections), options);
     }
 
@@ -207,25 +215,6 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
         }
 
         settingsPresenter.appendCheckedCategory(getContext().getString(R.string.context_menu), options);
-    }
-
-    private void appendContextMenuSortingCategory(AppDialogPresenter settingsPresenter) {
-        List<OptionItem> options = new ArrayList<>();
-
-        Map<Long, Integer> menuNames = getMenuNames();
-
-        for (Long menuItem : mMainUIData.getMenuItemsOrdered()) {
-            Integer nameResId = menuNames.get(menuItem);
-
-            if (nameResId == null || !mMainUIData.isMenuItemEnabled(menuItem)) {
-                continue;
-            }
-
-            options.add(UiOptionItem.from(getContext().getString(nameResId), optionItem ->
-                    showMenuItemOrderDialog(menuItem), false));
-        }
-
-        settingsPresenter.appendRadioCategory(getContext().getString(R.string.context_menu_sorting), options);
     }
 
     private void showMenuItemOrderDialog(Long menuItem) {
@@ -331,10 +320,6 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
                     mGeneralData.setDpadUpDownAction(GeneralData.ACTION_UNDEFINED);
                 },
                 mPlayerTweaksData.isQuickSkipChaptersEnabled()));
-
-        options.add(UiOptionItem.from("OK -> " + getContext().getString(R.string.player_toggle_speed),
-                option -> mPlayerData.setOKButtonBehavior(option.isSelected() ? PlayerData.OK_TOGGLE_SPEED : PlayerData.OK_ONLY_UI),
-                mPlayerData.getOKButtonBehavior() == PlayerData.OK_TOGGLE_SPEED));
 
         options.add(UiOptionItem.from(getContext().getString(R.string.player_quick_shorts_skip_alt),
                 option -> {
@@ -521,28 +506,6 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
         settingsPresenter.appendRadioCategory(getContext().getString(R.string.screen_dimming_timeout), options);
     }
 
-    //private void appendTimeFormatCategory(AppDialogPresenter settingsPresenter) {
-    //    List<OptionItem> options = new ArrayList<>();
-    //
-    //    options.add(UiOptionItem.from(
-    //            getContext().getString(R.string.time_format_24),
-    //            option -> {
-    //                mGeneralData.setTimeFormat(GeneralData.TIME_FORMAT_24);
-    //                mRestartApp = true;
-    //            },
-    //            mGeneralData.getTimeFormat() == GeneralData.TIME_FORMAT_24));
-    //
-    //    options.add(UiOptionItem.from(
-    //            getContext().getString(R.string.time_format_12),
-    //            option -> {
-    //                mGeneralData.setTimeFormat(GeneralData.TIME_FORMAT_12);
-    //                mRestartApp = true;
-    //            },
-    //            mGeneralData.getTimeFormat() == GeneralData.TIME_FORMAT_12));
-    //
-    //    settingsPresenter.appendRadioCategory(getContext().getString(R.string.time_format), options);
-    //}
-
     private void appendHistoryCategory(AppDialogPresenter settingsPresenter) {
         List<OptionItem> options = new ArrayList<>();
 
@@ -565,13 +528,6 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
         options.add(UiOptionItem.from(getContext().getString(R.string.disable_screensaver),
                 option -> mGeneralData.setScreensaverDisabled(option.isSelected()),
                 mGeneralData.isScreensaverDisabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.multi_profiles),
-                option -> {
-                    AppPrefs.instance(getContext()).enableMultiProfiles(option.isSelected());
-                    BrowsePresenter.instance(getContext()).updateSections();
-                },
-                AppPrefs.instance(getContext()).isMultiProfilesEnabled()));
 
         options.add(UiOptionItem.from(getContext().getString(R.string.protect_settings_with_password),
                 option -> {
@@ -614,14 +570,6 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
                 option -> mGeneralData.setOkButtonLongPressDisabled(option.isSelected()),
                 mGeneralData.isOkButtonLongPressDisabled()));
 
-        options.add(UiOptionItem.from( getContext().getString(R.string.player_exit_shortcut) + ": " + getContext().getString(R.string.app_double_back_exit),
-                option -> mGeneralData.setPlayerExitShortcut(option.isSelected() ? GeneralData.EXIT_DOUBLE_BACK : GeneralData.EXIT_SINGLE_BACK),
-                mGeneralData.getPlayerExitShortcut() == GeneralData.EXIT_DOUBLE_BACK));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.search_exit_shortcut) + ": " + getContext().getString(R.string.app_double_back_exit),
-                option -> mGeneralData.setSearchExitShortcut(option.isSelected() ? GeneralData.EXIT_DOUBLE_BACK : GeneralData.EXIT_SINGLE_BACK),
-                mGeneralData.getSearchExitShortcut() == GeneralData.EXIT_DOUBLE_BACK));
-
         options.add(UiOptionItem.from(getContext().getString(R.string.return_to_launcher),
                 option -> mGeneralData.setReturnToLauncherEnabled(option.isSelected()),
                 mGeneralData.isReturnToLauncherEnabled()));
@@ -637,6 +585,10 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
         options.add(UiOptionItem.from(getContext().getString(R.string.select_channel_section),
                 option -> mGeneralData.setSelectChannelSectionEnabled(option.isSelected()),
                 mGeneralData.isSelectChannelSectionEnabled()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.disable_channels_service),
+                option -> GlobalPreferences.instance(getContext()).setChannelsServiceEnabled(!option.isSelected()),
+                !GlobalPreferences.instance(getContext()).isChannelsServiceEnabled()));
 
         settingsPresenter.appendCheckedCategory(getContext().getString(R.string.player_other), options);
     }
@@ -708,7 +660,7 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
                 },
                 mPlayerTweaksData.getPreferredDnsType() == PlayerTweaksData.DNS_TYPE_SYSTEM));
 
-        options.add(UiOptionItem.from("IPv4 DNS",
+        options.add(UiOptionItem.from(getContext().getString(R.string.prefer_ipv4),
                 getContext().getString(R.string.prefer_ipv4_desc),
                 option -> {
                     // OkHttp is the only engine that supports custom DNS
@@ -718,8 +670,7 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
                 },
                 mPlayerTweaksData.getPreferredDnsType() == PlayerTweaksData.DNS_TYPE_IPV4));
 
-        options.add(UiOptionItem.from("Google DNS",
-                getContext().getString(R.string.prefer_ipv4_desc),
+        options.add(UiOptionItem.from(getContext().getString(R.string.prefer_google_dns),
                 option -> {
                     // OkHttp is the only engine that supports custom DNS
                     mPlayerTweaksData.setPlayerDataSource(PlayerTweaksData.PLAYER_DATA_SOURCE_OKHTTP);

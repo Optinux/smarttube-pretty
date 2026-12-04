@@ -5,19 +5,16 @@ import android.content.Context;
 import android.util.Pair;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
-import com.liskovsoft.sharedutils.prefs.GlobalPreferences;
 import com.liskovsoft.smartyoutubetv2.common.R;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionCategory;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.UiOptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.base.BasePresenter;
-import com.liskovsoft.smartyoutubetv2.common.app.presenters.service.SidebarService;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.TrackSelectorUtil;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerTweaksData;
-import com.liskovsoft.smartyoutubetv2.common.prefs.SearchData;
 import com.liskovsoft.smartyoutubetv2.common.utils.AppDialogUtil;
 import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
 
@@ -27,9 +24,7 @@ import java.util.List;
 public class PlayerSettingsPresenter extends BasePresenter<Void> {
     private final PlayerData mPlayerData;
     private final PlayerTweaksData mPlayerTweaksData;
-    private final SearchData mSearchData;
     private final GeneralData mGeneralData;
-    private final SidebarService mSidebarService;
     private final MediaServiceData mMediaServiceData;
     private boolean mRestartApp;
     private final Runnable mOnFinish = () -> {
@@ -43,9 +38,7 @@ public class PlayerSettingsPresenter extends BasePresenter<Void> {
         super(context);
         mPlayerData = PlayerData.instance(context);
         mPlayerTweaksData = PlayerTweaksData.instance(context);
-        mSearchData = SearchData.instance(context);
         mGeneralData = GeneralData.instance(context);
-        mSidebarService = SidebarService.instance(context);
         mMediaServiceData = MediaServiceData.instance();
     }
 
@@ -59,7 +52,6 @@ public class PlayerSettingsPresenter extends BasePresenter<Void> {
         appendPlaybackModeCategory(settingsPresenter);
         appendVideoPresetsCategory(settingsPresenter);
         appendPlayerButtonsCategory(settingsPresenter);
-        //appendNetworkEngineCategory(settingsPresenter);
         appendVideoBufferCategory(settingsPresenter);
         appendVideoZoomCategory(settingsPresenter);
         appendVideoSpeedCategory(settingsPresenter);
@@ -71,13 +63,12 @@ public class PlayerSettingsPresenter extends BasePresenter<Void> {
         appendSeekTypeCategory(settingsPresenter);
         appendSeekingPreviewCategory(settingsPresenter);
         AppDialogUtil.appendSeekIntervalDialogItems(getContext(), settingsPresenter, mPlayerData, false);
-        //appendRememberSpeedCategory(settingsPresenter);
-        //appendScreenOffTimeoutCategory(settingsPresenter);
         appendEndingTimeCategory(settingsPresenter);
         appendPixelRatioCategory(settingsPresenter);
-        //appendPlayerExitCategory(settingsPresenter);
         appendSleepTimerCategory(settingsPresenter);
-        appendMiscCategory(settingsPresenter);
+        appendPlayerUICategory(settingsPresenter);
+        appendPlaybackBehaviorCategory(settingsPresenter);
+        appendCodecAndFormatTweaksCategory(settingsPresenter);
         appendDeveloperCategory(settingsPresenter);
 
         settingsPresenter.showDialog(getContext().getString(R.string.settings_player), mOnFinish);
@@ -175,12 +166,6 @@ public class PlayerSettingsPresenter extends BasePresenter<Void> {
         settingsPresenter.appendRadioCategory(getContext().getString(R.string.player_seek_preview), options);
     }
 
-    private void appendRememberSpeedCategory(AppDialogPresenter settingsPresenter) {
-        OptionCategory category = AppDialogUtil.createRememberSpeedCategory(getContext());
-
-        settingsPresenter.appendRadioCategory(category.title, category.options);
-    }
-
     private void appendVideoSpeedCategory(AppDialogPresenter settingsPresenter) {
         settingsPresenter.appendSingleButton(UiOptionItem.from(getContext().getString(R.string.video_speed), optionItem -> {
             AppDialogPresenter settingsPresenter2 = AppDialogPresenter.instance(getContext());
@@ -189,12 +174,6 @@ public class PlayerSettingsPresenter extends BasePresenter<Void> {
             settingsPresenter2.appendCategory(AppDialogUtil.createSpeedMiscCategory(getContext()));
             settingsPresenter2.showDialog(getContext().getString(R.string.video_speed));
         }));
-    }
-
-    private void appendScreenOffTimeoutCategory(AppDialogPresenter settingsPresenter) {
-        OptionCategory category = AppDialogUtil.createPlayerScreenOffTimeoutCategory(getContext(), null);
-
-        settingsPresenter.appendRadioCategory(category.title, category.options);
     }
 
     private void appendPlayerButtonsCategory(AppDialogPresenter settingsPresenter) {
@@ -322,44 +301,108 @@ public class PlayerSettingsPresenter extends BasePresenter<Void> {
         settingsPresenter.appendCategory(category);
     }
 
-    private void appendNetworkEngineCategory(AppDialogPresenter settingsPresenter) {
-        OptionCategory category = AppDialogUtil.createNetworkEngineCategory(getContext());
-        settingsPresenter.appendCategory(category);
-    }
-
-    private void appendPlayerExitCategory(AppDialogPresenter settingsPresenter) {
-        List<OptionItem> options = new ArrayList<>();
-
-        for (int[] pair : new int[][] {
-                {R.string.app_double_back_exit, GeneralData.EXIT_DOUBLE_BACK},
-                {R.string.app_single_back_exit, GeneralData.EXIT_SINGLE_BACK}}) {
-            options.add(UiOptionItem.from(getContext().getString(pair[0]),
-                    optionItem -> mGeneralData.setPlayerExitShortcut(pair[1]),
-                    mGeneralData.getPlayerExitShortcut() == pair[1]));
-        }
-
-        settingsPresenter.appendRadioCategory(getContext().getString(R.string.player_exit_shortcut), options);
-    }
-
     private void appendSleepTimerCategory(AppDialogPresenter settingsPresenter) {
         OptionCategory category = AppDialogUtil.createSleepTimerCategory(getContext());
         settingsPresenter.appendCategory(category);
     }
 
-    private void appendMiscCategory(AppDialogPresenter settingsPresenter) {
+    private void appendPlayerUICategory(AppDialogPresenter settingsPresenter) {
+        List<OptionItem> options = new ArrayList<>();
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.player_show_clock),
+                option -> mPlayerData.setClockEnabled(option.isSelected()),
+                mPlayerData.isClockEnabled()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.player_corner_clock),
+                option -> mPlayerData.setGlobalClockEnabled(option.isSelected()),
+                mPlayerData.isGlobalClockEnabled()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.player_corner_ending_time),
+                option -> mPlayerData.setGlobalEndingTimeEnabled(option.isSelected()),
+                mPlayerData.isGlobalEndingTimeEnabled()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.player_show_quality_info),
+                option -> mPlayerData.setQualityInfoEnabled(option.isSelected()),
+                mPlayerData.isQualityInfoEnabled()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.player_show_quality_info_bitrate),
+                option -> mPlayerTweaksData.setQualityInfoBitrateEnabled(option.isSelected()),
+                mPlayerTweaksData.isQualityInfoBitrateEnabled()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.player_likes_count),
+                option -> mPlayerTweaksData.setLikesCounterEnabled(option.isSelected()),
+                mPlayerTweaksData.isLikesCounterEnabled()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.player_show_tooltips),
+                option -> mPlayerData.setTooltipsEnabled(option.isSelected()),
+                mPlayerData.isTooltipsEnabled()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.real_channel_icon),
+                option -> mPlayerTweaksData.setRealChannelIconEnabled(option.isSelected()),
+                mPlayerTweaksData.isRealChannelIconEnabled()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.player_ui_animations),
+                option -> mPlayerTweaksData.setUIAnimationsEnabled(option.isSelected()),
+                mPlayerTweaksData.isUIAnimationsEnabled()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.player_ui_on_next),
+                option -> mPlayerTweaksData.setPlayerUiOnNextEnabled(option.isSelected()),
+                mPlayerTweaksData.isPlayerUiOnNextEnabled()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.player_global_focus),
+                getContext().getString(R.string.player_global_focus_desc),
+                option -> mPlayerTweaksData.setSyncRowButtonIndexEnabled(option.isSelected()),
+                mPlayerTweaksData.isSyncRowButtonIndexEnabled()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.place_chat_left),
+                option -> mPlayerTweaksData.setChatPlacedLeft(option.isSelected()),
+                mPlayerTweaksData.isChatPlacedLeft()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.place_comments_left),
+                option -> mPlayerTweaksData.setCommentsPlacedLeft(option.isSelected()),
+                mPlayerTweaksData.isCommentsPlacedLeft()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.suggestions_horizontally_scrolled),
+                option -> mPlayerTweaksData.setSuggestionsHorizontallyScrolled(option.isSelected()),
+                mPlayerTweaksData.isSuggestionsHorizontallyScrolled()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.player_disable_suggestions),
+                option -> mPlayerTweaksData.setSuggestionsDisabled(option.isSelected()),
+                mPlayerTweaksData.isSuggestionsDisabled()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.dont_resize_video_to_fit_dialog),
+                option -> mPlayerTweaksData.setDontResizeVideoToFitDialogEnabled(option.isSelected()),
+                mPlayerTweaksData.isDontResizeVideoToFitDialogEnabled()));
+
+        settingsPresenter.appendCheckedCategory(getContext().getString(R.string.dialog_player_ui), options);
+    }
+
+    private void appendPlaybackBehaviorCategory(AppDialogPresenter settingsPresenter) {
         List<OptionItem> options = new ArrayList<>();
 
         options.add(UiOptionItem.from(getContext().getString(R.string.live_edge),
                 option -> mPlayerTweaksData.setLiveEdgeEnabled(option.isSelected()),
                 mPlayerTweaksData.isLiveEdgeEnabled()));
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.suggestions_horizontally_scrolled),
-                option -> mPlayerTweaksData.setSuggestionsHorizontallyScrolled(option.isSelected()),
-                mPlayerTweaksData.isSuggestionsHorizontallyScrolled()));
+        options.add(UiOptionItem.from(getContext().getString(R.string.player_section_playlist),
+                option -> mPlayerTweaksData.setSectionPlaylistEnabled(option.isSelected()),
+                mPlayerTweaksData.isSectionPlaylistEnabled()));
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.dont_resize_video_to_fit_dialog),
-                option -> mPlayerTweaksData.setDontResizeVideoToFitDialogEnabled(option.isSelected()),
-                mPlayerTweaksData.isDontResizeVideoToFitDialogEnabled()));
+        options.add(UiOptionItem.from(getContext().getString(R.string.queue_respects_playback_mode),
+                option -> mPlayerTweaksData.setQueueRespectsPlaybackMode(option.isSelected()),
+                mPlayerTweaksData.isQueueRespectsPlaybackMode()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.player_loop_shorts),
+                option -> mPlayerTweaksData.setLoopShortsEnabled(option.isSelected()),
+                mPlayerTweaksData.isLoopShortsEnabled()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.remember_position_of_live_videos),
+                option -> mPlayerTweaksData.setRememberPositionOfLiveVideosEnabled(option.isSelected()),
+                mPlayerTweaksData.isRememberPositionOfLiveVideosEnabled()));
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.remember_position_of_short_videos),
+                option -> mPlayerTweaksData.setRememberPositionOfShortVideosEnabled(option.isSelected()),
+                mPlayerTweaksData.isRememberPositionOfShortVideosEnabled()));
 
         options.add(UiOptionItem.from(getContext().getString(R.string.player_audio_focus),
                 option -> mPlayerTweaksData.setAudioFocusEnabled(option.isSelected()),
@@ -374,123 +417,71 @@ public class PlayerSettingsPresenter extends BasePresenter<Void> {
                 option -> mPlayerTweaksData.setAudioTimeStretchingEnabled(option.isSelected()),
                 mPlayerTweaksData.isAudioTimeStretchingEnabled()));
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.player_section_playlist),
-                option -> mPlayerTweaksData.setSectionPlaylistEnabled(option.isSelected()),
-                mPlayerTweaksData.isSectionPlaylistEnabled()));
-
         options.add(UiOptionItem.from(getContext().getString(R.string.player_chapter_notification2),
                 option -> mPlayerTweaksData.setChapterNotificationEnabled(option.isSelected()),
                 mPlayerTweaksData.isChapterNotificationEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.search_background_playback),
-                option -> mSearchData.setTempBackgroundModeEnabled(option.isSelected()),
-                mSearchData.isTempBackgroundModeEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.player_exit_shortcut) + ": " + getContext().getString(R.string.app_double_back_exit),
-                option -> mGeneralData.setPlayerExitShortcut(option.isSelected() ? GeneralData.EXIT_DOUBLE_BACK : GeneralData.EXIT_SINGLE_BACK),
-                mGeneralData.getPlayerExitShortcut() == GeneralData.EXIT_DOUBLE_BACK));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.player_loop_shorts),
-                option -> mPlayerTweaksData.setLoopShortsEnabled(option.isSelected()),
-                mPlayerTweaksData.isLoopShortsEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.place_chat_left),
-                option -> mPlayerTweaksData.setChatPlacedLeft(option.isSelected()),
-                mPlayerTweaksData.isChatPlacedLeft()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.place_comments_left),
-                option -> mPlayerTweaksData.setCommentsPlacedLeft(option.isSelected()),
-                mPlayerTweaksData.isCommentsPlacedLeft()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.player_disable_suggestions),
-                option -> mPlayerTweaksData.setSuggestionsDisabled(option.isSelected()),
-                mPlayerTweaksData.isSuggestionsDisabled()));
 
         options.add(UiOptionItem.from(getContext().getString(R.string.player_number_key_seek),
                 option -> mPlayerData.setNumberKeySeekEnabled(option.isSelected()),
                 mPlayerData.isNumberKeySeekEnabled()));
 
-        //options.add(UiOptionItem.from(getContext().getString(R.string.app_corner_clock),
-        //        option -> {
-        //            mGeneralData.enableGlobalClock(option.isSelected());
-        //            mRestartApp = true;
-        //        },
-        //        mGeneralData.isGlobalClockEnabled()));
-        //
-        //options.add(UiOptionItem.from(getContext().getString(R.string.player_corner_clock),
-        //        option -> mPlayerData.enableGlobalClock(option.isSelected()),
-        //        mPlayerData.isGlobalClockEnabled()));
-        //
-        //options.add(UiOptionItem.from(getContext().getString(R.string.player_corner_ending_time),
-        //        option -> mPlayerData.enableGlobalEndingTime(option.isSelected()),
-        //        mPlayerData.isGlobalEndingTimeEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.remember_position_of_live_videos),
-                option -> mPlayerTweaksData.setRememberPositionOfLiveVideosEnabled(option.isSelected()),
-                mPlayerTweaksData.isRememberPositionOfLiveVideosEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.remember_position_of_short_videos),
-                option -> mPlayerTweaksData.setRememberPositionOfShortVideosEnabled(option.isSelected()),
-                mPlayerTweaksData.isRememberPositionOfShortVideosEnabled()));
+        options.add(UiOptionItem.from(getContext().getString(R.string.player_button_long_click),
+                option -> mPlayerTweaksData.setButtonLongClickEnabled(option.isSelected()),
+                mPlayerTweaksData.isButtonLongClickEnabled()));
 
         options.add(UiOptionItem.from(getContext().getString(R.string.player_speed_button_old_behavior),
                 option -> mPlayerTweaksData.setSpeedButtonOldBehaviorEnabled(option.isSelected()),
                 mPlayerTweaksData.isSpeedButtonOldBehaviorEnabled()));
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.player_show_clock),
-                option -> mPlayerData.setClockEnabled(option.isSelected()),
-                mPlayerData.isClockEnabled()));
+        options.add(UiOptionItem.from(getContext().getString(R.string.player_exit_shortcut) + ": " + getContext().getString(R.string.app_double_back_exit),
+                option -> mGeneralData.setPlayerExitShortcut(option.isSelected() ? GeneralData.EXIT_DOUBLE_BACK : GeneralData.EXIT_SINGLE_BACK),
+                mGeneralData.getPlayerExitShortcut() == GeneralData.EXIT_DOUBLE_BACK));
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.player_show_quality_info),
-                option -> mPlayerData.setQualityInfoEnabled(option.isSelected()),
-                mPlayerData.isQualityInfoEnabled()));
+        settingsPresenter.appendCheckedCategory(getContext().getString(R.string.playback_settings), options);
+    }
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.player_show_quality_info_bitrate),
-                option -> mPlayerTweaksData.setQualityInfoBitrateEnabled(option.isSelected()),
-                mPlayerTweaksData.isQualityInfoBitrateEnabled()));
+    private void appendCodecAndFormatTweaksCategory(AppDialogPresenter settingsPresenter) {
+        List<OptionItem> options = new ArrayList<>();
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.player_global_focus),
-                getContext().getString(R.string.player_global_focus_desc),
-                option -> mPlayerTweaksData.setSyncRowButtonIndexEnabled(option.isSelected()),
-                mPlayerTweaksData.isSyncRowButtonIndexEnabled()));
+        options.add(UiOptionItem.from(getContext().getString(R.string.unlock_high_bitrate_formats) + " " + TrackSelectorUtil.HIGH_BITRATE_MARK,
+                option -> mPlayerTweaksData.setHighBitrateFormatsEnabled(option.isSelected()),
+                mPlayerTweaksData.isHighBitrateFormatsEnabled()));
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.player_ui_on_next),
-                option -> mPlayerTweaksData.setPlayerUiOnNextEnabled(option.isSelected()),
-                mPlayerTweaksData.isPlayerUiOnNextEnabled()));
+        options.add(UiOptionItem.from(getContext().getString(R.string.unlock_high_bitrate_audio_formats),
+                option -> mPlayerTweaksData.setUnsafeAudioFormatsEnabled(option.isSelected()),
+                mPlayerTweaksData.isUnsafeAudioFormatsEnabled()));
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.player_ui_animations),
-                option -> mPlayerTweaksData.setUIAnimationsEnabled(option.isSelected()),
-                mPlayerTweaksData.isUIAnimationsEnabled()));
+        options.add(UiOptionItem.from(getContext().getString(R.string.unlock_all_formats),
+                getContext().getString(R.string.unlock_all_formats_desc),
+                option -> mPlayerTweaksData.setAllFormatsUnlocked(option.isSelected()),
+                mPlayerTweaksData.isAllFormatsUnlocked()));
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.player_likes_count),
-                option -> mPlayerTweaksData.setLikesCounterEnabled(option.isSelected()),
-                mPlayerTweaksData.isLikesCounterEnabled()));
+        options.add(UiOptionItem.from(getContext().getString(R.string.alt_presets_behavior),
+                getContext().getString(R.string.alt_presets_behavior_desc),
+                option -> mPlayerTweaksData.setAltPresetsEnabled(option.isSelected()),
+                mPlayerTweaksData.isAltPresetsEnabled()));
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.player_show_tooltips),
-                option -> mPlayerData.setTooltipsEnabled(option.isSelected()),
-                mPlayerData.isTooltipsEnabled()));
+        options.add(UiOptionItem.from(getContext().getString(R.string.prefer_avc_over_vp9),
+                getContext().getString(R.string.prefer_avc_over_vp9_desc),
+                option -> mPlayerTweaksData.setAvcOverVp9Preferred(option.isSelected()),
+                mPlayerTweaksData.isAvcOverVp9Preferred()));
 
-        // See: Utils.updateTooltip
-        //options.add(UiOptionItem.from(getContext().getString(R.string.player_show_tooltips) + ": " + getContext().getString(R.string.long_press_for_options),
-        //        option -> {
-        //            mGeneralData.enableFirstUseTooltip(option.isSelected());
-        //            mRestartApp = true;
-        //        },
-        //        mGeneralData.isFirstUseTooltipEnabled()));
+        options.add(UiOptionItem.from(getContext().getString(R.string.force_legacy_codecs),
+                getContext().getString(R.string.force_legacy_codecs_desc),
+                option -> mPlayerData.setLegacyCodecsForced(option.isSelected()),
+                mPlayerData.isLegacyCodecsForced()));
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.player_button_long_click),
-                option -> mPlayerTweaksData.setButtonLongClickEnabled(option.isSelected()),
-                mPlayerTweaksData.isButtonLongClickEnabled()));
+        options.add(UiOptionItem.from(getContext().getString(R.string.skip_codec_profile_check),
+                getContext().getString(R.string.skip_codec_profile_check_desc),
+                option -> mPlayerTweaksData.setProfileLevelCheckSkipped(option.isSelected()),
+                mPlayerTweaksData.isProfileLevelCheckSkipped()));
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.real_channel_icon),
-                option -> mPlayerTweaksData.setRealChannelIconEnabled(option.isSelected()),
-                mPlayerTweaksData.isRealChannelIconEnabled()));
+        options.add(UiOptionItem.from(getContext().getString(R.string.force_sw_codec),
+                getContext().getString(R.string.force_sw_codec_desc),
+                option -> mPlayerTweaksData.setSWDecoderForced(option.isSelected()),
+                mPlayerTweaksData.isSWDecoderForced()));
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.queue_respects_playback_mode),
-                option -> mPlayerTweaksData.setQueueRespectsPlaybackMode(option.isSelected()),
-                mPlayerTweaksData.isQueueRespectsPlaybackMode()));
-
-        settingsPresenter.appendCheckedCategory(getContext().getString(R.string.player_other), options);
+        settingsPresenter.appendCheckedCategory(getContext().getString(R.string.title_video_formats), options);
     }
 
     private void appendDeveloperCategory(AppDialogPresenter settingsPresenter) {
@@ -501,43 +492,20 @@ public class PlayerSettingsPresenter extends BasePresenter<Void> {
                 option -> mMediaServiceData.setSabrLiveEnabled(option.isSelected()),
                 mMediaServiceData.isSabrLiveEnabled()));
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.playback_notifications_fix),
-                getContext().getString(R.string.playback_notifications_fix_desc),
-                option -> mPlayerTweaksData.setPlaybackNotificationsDisabled(option.isSelected()),
-                mPlayerTweaksData.isPlaybackNotificationsDisabled()));
+        options.add(UiOptionItem.from(getContext().getString(R.string.live_stream_fix),
+                getContext().getString(R.string.live_stream_fix_desc),
+                option -> mPlayerTweaksData.setHlsStreamsForced(option.isSelected()),
+                mPlayerTweaksData.isHlsStreamsForced()));
 
-        //options.add(UiOptionItem.from(getContext().getString(R.string.disable_network_error_fixing),
-        //        getContext().getString(R.string.disable_network_error_fixing_desc),
-        //        option -> mPlayerTweaksData.setNetworkErrorFixingDisabled(option.isSelected()),
-        //        mPlayerTweaksData.isNetworkErrorFixingDisabled()));
+        options.add(UiOptionItem.from(getContext().getString(R.string.live_stream_fix_4k),
+                getContext().getString(R.string.live_stream_fix_4k_desc),
+                option -> mPlayerTweaksData.setDashUrlStreamsForced(option.isSelected()),
+                mPlayerTweaksData.isDashUrlStreamsForced()));
 
-        // Oculus Quest fix: back button not closing the activity
-        options.add(UiOptionItem.from(getContext().getString(R.string.oculus_quest_fix),
-                option -> {
-                    mPlayerTweaksData.setOculusQuestFixEnabled(option.isSelected());
-                    mRestartApp = true;
-                },
-                mPlayerTweaksData.isOculusQuestFixEnabled()));
-
-        //options.add(UiOptionItem.from(getContext().getString(R.string.prefer_ipv4),
-        //        getContext().getString(R.string.prefer_ipv4_desc),
-        //        option -> {
-        //            // OkHttp is the only engine that supports custom DNS
-        //            mPlayerTweaksData.setPlayerDataSource(option.isSelected() ? PlayerTweaksData.PLAYER_DATA_SOURCE_OKHTTP : Utils.getFasterDataSource());
-        //            mPlayerTweaksData.setPreferredDnsType(option.isSelected() ? PlayerTweaksData.DNS_TYPE_IPV4 : PlayerTweaksData.DNS_TYPE_SYSTEM);
-        //            mRestartApp = true;
-        //        },
-        //        mPlayerTweaksData.getPreferredDnsType() == PlayerTweaksData.DNS_TYPE_IPV4));
-        //
-        //options.add(UiOptionItem.from(getContext().getString(R.string.prefer_google_dns),
-        //        getContext().getString(R.string.prefer_ipv4_desc),
-        //        option -> {
-        //            // OkHttp is the only engine that supports custom DNS
-        //            mPlayerTweaksData.setPlayerDataSource(option.isSelected() ? PlayerTweaksData.PLAYER_DATA_SOURCE_OKHTTP : Utils.getFasterDataSource());
-        //            mPlayerTweaksData.setPreferredDnsType(option.isSelected() ? PlayerTweaksData.DNS_TYPE_GOOGLE : PlayerTweaksData.DNS_TYPE_SYSTEM);
-        //            mRestartApp = true;
-        //        },
-        //        mPlayerTweaksData.getPreferredDnsType() == PlayerTweaksData.DNS_TYPE_GOOGLE));
+        options.add(UiOptionItem.from(getContext().getString(R.string.disable_stream_buffer),
+                getContext().getString(R.string.disable_stream_buffer_desc),
+                option -> mPlayerTweaksData.setBufferOnStreamsDisabled(option.isSelected()),
+                mPlayerTweaksData.isBufferOnStreamsDisabled()));
 
         options.add(UiOptionItem.from(getContext().getString(R.string.audio_sync_fix),
                 getContext().getString(R.string.audio_sync_fix_desc),
@@ -554,53 +522,6 @@ public class PlayerSettingsPresenter extends BasePresenter<Void> {
                     }
                 },
                 mPlayerTweaksData.isTextureViewEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.unlock_high_bitrate_formats) + " " + TrackSelectorUtil.HIGH_BITRATE_MARK,
-                option -> mPlayerTweaksData.setHighBitrateFormatsEnabled(option.isSelected()),
-                mPlayerTweaksData.isHighBitrateFormatsEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.unlock_high_bitrate_audio_formats),
-                option -> mPlayerTweaksData.setUnsafeAudioFormatsEnabled(option.isSelected()),
-                mPlayerTweaksData.isUnsafeAudioFormatsEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.force_legacy_codecs),
-                getContext().getString(R.string.force_legacy_codecs_desc),
-                option -> mPlayerData.setLegacyCodecsForced(option.isSelected()),
-                mPlayerData.isLegacyCodecsForced()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.live_stream_fix),
-                getContext().getString(R.string.live_stream_fix_desc),
-                option -> {
-                    mPlayerTweaksData.setHlsStreamsForced(option.isSelected());
-                },
-                mPlayerTweaksData.isHlsStreamsForced()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.live_stream_fix_4k),
-                getContext().getString(R.string.live_stream_fix_4k_desc),
-                option -> {
-                    mPlayerTweaksData.setDashUrlStreamsForced(option.isSelected());
-                },
-                mPlayerTweaksData.isDashUrlStreamsForced()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.disable_stream_buffer),
-                getContext().getString(R.string.disable_stream_buffer_desc),
-                option -> mPlayerTweaksData.setBufferOnStreamsDisabled(option.isSelected()),
-                mPlayerTweaksData.isBufferOnStreamsDisabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.unlock_all_formats),
-                getContext().getString(R.string.unlock_all_formats_desc),
-                option -> mPlayerTweaksData.setAllFormatsUnlocked(option.isSelected()),
-                mPlayerTweaksData.isAllFormatsUnlocked()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.alt_presets_behavior),
-                getContext().getString(R.string.alt_presets_behavior_desc),
-                option -> mPlayerTweaksData.setAltPresetsEnabled(option.isSelected()),
-                mPlayerTweaksData.isAltPresetsEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.prefer_avc_over_vp9),
-                getContext().getString(R.string.prefer_avc_over_vp9_desc),
-                option -> mPlayerTweaksData.setAvcOverVp9Preferred(option.isSelected()),
-                mPlayerTweaksData.isAvcOverVp9Preferred()));
 
         options.add(UiOptionItem.from(getContext().getString(R.string.amlogic_fix),
                 getContext().getString(R.string.amlogic_fix_desc),
@@ -623,16 +544,6 @@ public class PlayerSettingsPresenter extends BasePresenter<Void> {
                 option -> mPlayerTweaksData.setSnappingToVsyncDisabled(option.isSelected()),
                 mPlayerTweaksData.isSnappingToVsyncDisabled()));
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.skip_codec_profile_check),
-                getContext().getString(R.string.skip_codec_profile_check_desc),
-                option -> mPlayerTweaksData.setProfileLevelCheckSkipped(option.isSelected()),
-                mPlayerTweaksData.isProfileLevelCheckSkipped()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.force_sw_codec),
-                getContext().getString(R.string.force_sw_codec_desc),
-                option -> mPlayerTweaksData.setSWDecoderForced(option.isSelected()),
-                mPlayerTweaksData.isSWDecoderForced()));
-
         options.add(UiOptionItem.from(getContext().getString(R.string.sony_frame_drop_fix),
                 getContext().getString(R.string.sony_frame_drop_fix_desc),
                 option -> mPlayerTweaksData.setSonyFrameDropFixEnabled(option.isSelected()),
@@ -643,39 +554,26 @@ public class PlayerSettingsPresenter extends BasePresenter<Void> {
                 option -> mPlayerTweaksData.setAmazonFrameDropFixEnabled(option.isSelected()),
                 mPlayerTweaksData.isAmazonFrameDropFixEnabled()));
 
+        options.add(UiOptionItem.from(getContext().getString(R.string.playback_notifications_fix),
+                getContext().getString(R.string.playback_notifications_fix_desc),
+                option -> mPlayerTweaksData.setPlaybackNotificationsDisabled(option.isSelected()),
+                mPlayerTweaksData.isPlaybackNotificationsDisabled()));
+
+        // Oculus Quest fix: back button not closing the activity
+        options.add(UiOptionItem.from(getContext().getString(R.string.oculus_quest_fix),
+                option -> {
+                    mPlayerTweaksData.setOculusQuestFixEnabled(option.isSelected());
+                    mRestartApp = true;
+                },
+                mPlayerTweaksData.isOculusQuestFixEnabled()));
+
         options.add(UiOptionItem.from(getContext().getString(R.string.keep_finished_activities),
                 option -> mPlayerTweaksData.setKeepFinishedActivityEnabled(option.isSelected()),
                 mPlayerTweaksData.isKeepFinishedActivityEnabled()));
 
-        options.add(UiOptionItem.from(getContext().getString(R.string.disable_channels_service),
-                option -> GlobalPreferences.instance(getContext()).setChannelsServiceEnabled(!option.isSelected()),
-                !GlobalPreferences.instance(getContext()).isChannelsServiceEnabled()));
-
-        options.add(UiOptionItem.from(getContext().getString(R.string.hide_settings_section),
-                option -> {
-                    mSidebarService.enableSettingsSection(!option.isSelected());
-                    mRestartApp = true;
-                },
-                !mSidebarService.isSettingsSectionEnabled()));
-
         options.add(UiOptionItem.from(getContext().getString(R.string.fix_empty_subs_and_channels),
                 option -> mMediaServiceData.setLegacyUIEnabled(option.isSelected()),
                 mMediaServiceData.isLegacyUIEnabled()));
-
-        // Disabled inside RetrofitHelper
-        //options.add(UiOptionItem.from("Prefer IPv4 DNS",
-        //        option -> GlobalPreferences.instance(getContext()).preferIPv4Dns(option.isSelected()),
-        //        GlobalPreferences.instance(getContext()).isIPv4DnsPreferred()));
-        //
-        //options.add(UiOptionItem.from("Enable DNS over HTTPS",
-        //        option -> GlobalPreferences.instance(getContext()).enableDnsOverHttps(option.isSelected()),
-        //        GlobalPreferences.instance(getContext()).isDnsOverHttpsEnabled()));
-
-        // Need to be enabled on older version of ExoPlayer (e.g. 2.10.6).
-        // It's because there's no tweaks for modern devices.
-        //options.add(UiOptionItem.from("Enable set output surface workaround",
-        //        option -> mPlayerTweaksData.enableSetOutputSurfaceWorkaround(option.isSelected()),
-        //        mPlayerTweaksData.isSetOutputSurfaceWorkaroundEnabled()));
 
         settingsPresenter.appendCheckedCategory(getContext().getString(R.string.player_tweaks), options);
     }

@@ -14,17 +14,15 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData.ColorScheme;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.SponsorBlockData;
-import com.liskovsoft.smartyoutubetv2.common.utils.ThemePaletteHelper;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
 /**
  * Categorizes SmartTube's settings items into logical M3 Expressive groups and computes live
- * status summaries and detail chips from active preferences.
+ * status summaries from active preferences.
  */
 final class SettingsHubHelper {
     static final class RailEntry {
@@ -81,11 +79,12 @@ final class SettingsHubHelper {
                 continue;
             }
             int res = item.imageResId;
-            if (res == R.drawable.settings_account || res == R.drawable.settings_language || res == R.drawable.settings_cast) {
+            if (res == R.drawable.settings_account || res == R.drawable.settings_language) {
                 accountGroup.add(item);
-            } else if (res == R.drawable.settings_main_ui || res == R.drawable.settings_app || res == R.drawable.settings_search) {
+            } else if (res == R.drawable.settings_main_ui || res == R.drawable.settings_search) {
                 appearanceGroup.add(item);
-            } else if (res == R.drawable.settings_player || res == R.drawable.settings_afr || res == R.drawable.settings_subtitles) {
+            } else if (res == R.drawable.settings_player || res == R.drawable.settings_afr
+                    || res == R.drawable.settings_subtitles || res == R.drawable.settings_cast) {
                 playbackGroup.add(item);
             } else {
                 systemGroup.add(item);
@@ -151,7 +150,8 @@ final class SettingsHubHelper {
                     : ctx.getString(R.string.settings_disabled);
         }
         if (res == R.drawable.settings_dearrow) {
-            return DeArrowData.instance(ctx).isDeArrowEnabled()
+            DeArrowData da = DeArrowData.instance(ctx);
+            return (da.isReplaceTitlesEnabled() || da.isReplaceThumbnailsEnabled())
                     ? ctx.getString(R.string.settings_enabled)
                     : ctx.getString(R.string.settings_disabled);
         }
@@ -159,88 +159,6 @@ final class SettingsHubHelper {
             return getAppVersion(ctx);
         }
         return "";
-    }
-
-    static List<String> getDetailChips(Context ctx, SettingsItem item) {
-        if (ctx == null || item == null) {
-            return Arrays.asList();
-        }
-        MainUIData uiData = MainUIData.instance(ctx);
-        PlayerData playerData = PlayerData.instance(ctx);
-        int res = item.imageResId;
-
-        if (res == R.drawable.settings_main_ui) {
-            ColorScheme scheme = uiData.getColorScheme();
-            String schemeStr = scheme != null ? ctx.getString(scheme.nameResId) : "";
-            int accent = uiData.getAccentColor();
-            String accentStr = accent != 0 ? ThemePaletteHelper.formatHex(accent) : ctx.getString(R.string.accent_color_default);
-            String gridStr = ctx.getString(R.string.video_grid_scale) + ": " + String.format(Locale.US, "%.2gx", uiData.getVideoGridScale());
-            return Arrays.asList(schemeStr, accentStr, gridStr);
-        }
-        if (res == R.drawable.settings_account) {
-            Account account = MediaServiceManager.instance().getSelectedAccount();
-            String name = account != null && !TextUtils.isEmpty(account.getName())
-                    ? account.getName()
-                    : ctx.getString(R.string.settings_not_signed_in);
-            return Arrays.asList(name);
-        }
-        if (res == R.drawable.settings_player) {
-            String speed = String.format(Locale.US, "%.2gx", playerData.getSpeed());
-            String afr = ctx.getString(R.string.auto_frame_rate) + ": " + (playerData.isAfrEnabled()
-                    ? ctx.getString(R.string.settings_active)
-                    : ctx.getString(R.string.settings_off));
-            return Arrays.asList(speed, afr);
-        }
-        if (res == R.drawable.settings_block) {
-            SponsorBlockData sb = SponsorBlockData.instance(ctx);
-            String state = sb.isSponsorBlockEnabled() ? ctx.getString(R.string.settings_enabled) : ctx.getString(R.string.settings_disabled);
-            int enabledCount = sb.getEnabledCategories().size();
-            String count = ctx.getResources().getQuantityString(R.plurals.settings_categories_count, enabledCount, enabledCount);
-            return Arrays.asList(state, count);
-        }
-        if (res == R.drawable.settings_dearrow) {
-            DeArrowData da = DeArrowData.instance(ctx);
-            String state = da.isDeArrowEnabled() ? ctx.getString(R.string.settings_enabled) : ctx.getString(R.string.settings_disabled);
-            return Arrays.asList(state);
-        }
-        String single = getSubtitleSummary(ctx, item);
-        return TextUtils.isEmpty(single) ? Arrays.asList() : Arrays.asList(single);
-    }
-
-    static String getCategoryDescription(Context ctx, SettingsItem item) {
-        if (ctx == null || item == null) {
-            return "";
-        }
-        int res = item.imageResId;
-        int descRes = 0;
-        if (res == R.drawable.settings_account) {
-            descRes = R.string.settings_desc_account;
-        } else if (res == R.drawable.settings_cast) {
-            descRes = R.string.settings_desc_cast;
-        } else if (res == R.drawable.settings_language) {
-            descRes = R.string.settings_desc_language;
-        } else if (res == R.drawable.settings_app) {
-            descRes = R.string.settings_desc_app;
-        } else if (res == R.drawable.settings_main_ui) {
-            descRes = R.string.settings_desc_main_ui;
-        } else if (res == R.drawable.settings_player) {
-            descRes = R.string.settings_desc_player;
-        } else if (res == R.drawable.settings_afr) {
-            descRes = R.string.settings_desc_afr;
-        } else if (res == R.drawable.settings_subtitles) {
-            descRes = R.string.settings_desc_subtitles;
-        } else if (res == R.drawable.settings_search) {
-            descRes = R.string.settings_desc_search;
-        } else if (res == R.drawable.settings_block) {
-            descRes = R.string.settings_desc_block;
-        } else if (res == R.drawable.settings_dearrow) {
-            descRes = R.string.settings_desc_dearrow;
-        } else if (res == R.drawable.settings_backup) {
-            descRes = R.string.settings_desc_backup;
-        } else if (res == R.drawable.settings_about) {
-            descRes = R.string.settings_desc_about;
-        }
-        return descRes != 0 ? ctx.getString(descRes) : "";
     }
 
     private static String getAppVersion(Context ctx) {

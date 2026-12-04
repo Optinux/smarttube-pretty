@@ -9,7 +9,6 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.base.BasePresenter;
 import com.liskovsoft.smartyoutubetv2.common.prefs.DeArrowData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
-import com.liskovsoft.smartyoutubetv2.common.utils.ClickbaitRemover;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 
 import java.util.ArrayList;
@@ -33,7 +32,6 @@ public class DeArrowSettingsPresenter extends BasePresenter<Void> {
         AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
         
         appendSwitches(settingsPresenter);
-        appendThumbQuality(settingsPresenter);
         appendLinks(settingsPresenter);
 
         settingsPresenter.showDialog(getContext().getString(R.string.dearrow_provider), onFinish);
@@ -41,23 +39,6 @@ public class DeArrowSettingsPresenter extends BasePresenter<Void> {
 
     public void show() {
         show(null);
-    }
-
-    private void appendThumbQuality(AppDialogPresenter settingsPresenter) {
-        List<OptionItem> options = new ArrayList<>();
-
-        for (int[] pair : new int[][] {
-                {R.string.thumb_quality_default, ClickbaitRemover.THUMB_QUALITY_DEFAULT},
-                {R.string.thumb_quality_start, ClickbaitRemover.THUMB_QUALITY_START},
-                {R.string.thumb_quality_middle, ClickbaitRemover.THUMB_QUALITY_MIDDLE},
-                {R.string.thumb_quality_end, ClickbaitRemover.THUMB_QUALITY_END}}) {
-            options.add(UiOptionItem.from(getContext().getString(pair[0]),
-                    optionItem -> mMainUIData.setThumbQuality(pair[1]),
-                    mMainUIData.getThumbQuality() == pair[1]
-            ));
-        }
-
-        settingsPresenter.appendRadioCategory(getContext().getString(R.string.dearrow_not_submitted_thumbs), options);
     }
 
     private void appendSwitches(AppDialogPresenter settingsPresenter) {
@@ -95,19 +76,5 @@ public class DeArrowSettingsPresenter extends BasePresenter<Void> {
 
         settingsPresenter.appendSingleButton(statsCheckOption);
         settingsPresenter.appendSingleButton(webSiteOption);
-    }
-
-    private void appendDeArrowSwitch(AppDialogPresenter settingsPresenter) {
-        String title = String.format(
-                "%s (%s)",
-                getContext().getString(R.string.dearrow_provider),
-                getContext().getString(R.string.dearrow_provider_url)
-        );
-        OptionItem sponsorBlockOption = UiOptionItem.from(title,
-                option -> mDeArrowData.setDeArrowEnabled(option.isSelected()),
-                mDeArrowData.isDeArrowEnabled()
-        );
-
-        settingsPresenter.appendSingleSwitch(sponsorBlockOption);
     }
 }

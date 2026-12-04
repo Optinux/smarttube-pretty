@@ -10,6 +10,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.UiOptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.base.BasePresenter;
+import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -19,6 +20,7 @@ import java.util.Map.Entry;
 
 public class LanguageSettingsPresenter extends BasePresenter<Void> {
     private final LocaleUpdater mLangUpdater;
+    private final GeneralData mGeneralData;
     private boolean mRestartApp;
     private final Runnable mOnFinish = () -> {
         if (mRestartApp) {
@@ -30,6 +32,7 @@ public class LanguageSettingsPresenter extends BasePresenter<Void> {
     public LanguageSettingsPresenter(Context context) {
         super(context);
         mLangUpdater = new LocaleUpdater(context);
+        mGeneralData = GeneralData.instance(context);
     }
 
     public static LanguageSettingsPresenter instance(Context context) {
@@ -41,8 +44,31 @@ public class LanguageSettingsPresenter extends BasePresenter<Void> {
 
         appendLanguageCategory(settingsPresenter);
         appendCountryCategory(settingsPresenter);
+        appendTimeFormatCategory(settingsPresenter);
 
         settingsPresenter.showDialog(getContext().getString(R.string.settings_language_country), mOnFinish);
+    }
+
+    private void appendTimeFormatCategory(AppDialogPresenter settingsPresenter) {
+        List<OptionItem> options = new ArrayList<>();
+
+        options.add(UiOptionItem.from(
+                getContext().getString(R.string.time_format_24),
+                option -> {
+                    mGeneralData.set24HourLocaleEnabled(true);
+                    mRestartApp = true;
+                },
+                mGeneralData.is24HourLocaleEnabled()));
+
+        options.add(UiOptionItem.from(
+                getContext().getString(R.string.time_format_12),
+                option -> {
+                    mGeneralData.set24HourLocaleEnabled(false);
+                    mRestartApp = true;
+                },
+                !mGeneralData.is24HourLocaleEnabled()));
+
+        settingsPresenter.appendRadioCategory(getContext().getString(R.string.time_format), options);
     }
 
     private void appendLanguageCategory(AppDialogPresenter settingsPresenter) {

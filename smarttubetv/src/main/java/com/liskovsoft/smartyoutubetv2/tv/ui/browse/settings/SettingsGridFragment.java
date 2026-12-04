@@ -33,15 +33,19 @@ import androidx.leanback.app.BrowseSupportFragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
+import com.liskovsoft.mediaserviceinterfaces.oauth.Account;
+import com.liskovsoft.sharedutils.locale.LocaleUtility;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.SettingsGroup;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.SettingsItem;
-import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionCategory;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
-import com.liskovsoft.smartyoutubetv2.common.app.presenters.BrowsePresenter;
+import com.liskovsoft.smartyoutubetv2.common.app.presenters.settings.MainUISettingsPresenter;
+import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
+import com.liskovsoft.smartyoutubetv2.common.prefs.DeArrowData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData.ColorScheme;
+import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.SponsorBlockData;
 import com.liskovsoft.smartyoutubetv2.common.utils.AccentColorPickerDialog;
 import com.liskovsoft.smartyoutubetv2.common.utils.SimpleEditDialog;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
@@ -54,7 +58,6 @@ import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.m3e.M3ChipBarView.ChipItem;
 import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.m3e.M3QuickToggleRow;
 import com.liskovsoft.smartyoutubetv2.tv.util.M3Motion;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
-import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -68,18 +71,6 @@ import java.util.Locale;
  * and contextual category detail cards.
  */
 public class SettingsGridFragment extends Fragment implements SettingsSection, BrowseSupportFragment.MainFragmentAdapterProvider {
-    private static final float[] SCALE_STEPS = {0.8f, 0.9f, 1.0f, 1.1f, 1.2f, 1.3f};
-    private static final int[][] ACCENT_PRESETS = {
-            {R.string.accent_color_default, 0},
-            {R.string.accent_color_crimson, 0xFFFF4E45},
-            {R.string.accent_color_coral, 0xFFFF897D},
-            {R.string.accent_color_amber, 0xFFFFD54F},
-            {R.string.accent_color_emerald, 0xFF66BB6A},
-            {R.string.accent_color_teal, 0xFF56D6E8},
-            {R.string.accent_color_cobalt, 0xFF9ECAFF},
-            {R.string.accent_color_lavender, 0xFFD0BCFF},
-            {R.string.accent_color_mono, 0xFFE2E2E8}
-    };
 
     private final List<SettingsGroup> mPendingUpdates = new ArrayList<>();
     private final List<SettingsItem> mRawItems = new ArrayList<>();
@@ -112,6 +103,9 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
     private int mDetailRequestToken;
     private Runnable mPendingCategoryOnFinish;
     private boolean mPasswordUnlocked;
+    private boolean mWasPaused;
+    private String mLastRailStateSignature;
+    private String mLastQuickControlsSignature;
     private ViewTreeObserver.OnGlobalFocusChangeListener mGlobalFocusListener;
     private boolean mLastFocusInDetail;
     private WeakReference<View> mLastFocusedDetailView = new WeakReference<>(null);
@@ -363,12 +357,39 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
     }
 
     @Override
+    public void onPause() {
+        super.onPause();
+        mWasPaused = true;
+    }
+
+    @Override
     public void onResume() {
         super.onResume();
-        if (mRailAdapter != null && mRailList != null && !mRailList.hasFocus()) {
-            mRailAdapter.notifyDataSetChanged();
+        if (!mWasPaused && mDetailContainer != null && mDetailContainer.getChildCount() > 0) {
+            return;
         }
-        renderSelectedDetail(false);
+        mWasPaused = false;
+
+        String railSig = buildRailSummarySignature();
+        if (!TextUtils.equals(railSig, mLastRailStateSignature)) {
+            mLastRailStateSignature = railSig;
+            if (mRailAdapter != null && mRailList != null && !mRailList.hasFocus()) {
+                mRailAdapter.notifyDataSetChanged();
+            }
+        }
+
+        if (mSelectedRailPosition >= 0 && mSelectedRailPosition < mRailEntries.size()) {
+            RailEntry entry = mRailEntries.get(mSelectedRailPosition);
+            if (entry.type == RailEntry.TYPE_QUICK_CONTROLS) {
+                String qcSig = buildQuickControlsSignature();
+                if (!TextUtils.equals(qcSig, mLastQuickControlsSignature)
+                        || mDetailContainer == null || mDetailContainer.getChildCount() == 0) {
+                    renderSelectedDetail(false);
+                }
+            } else {
+                renderSelectedDetail(false);
+            }
+        }
     }
 
     private void setupFocusRestoration(@NonNull View rootView) {
@@ -534,6 +555,7 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         }
         mRailEntries.clear();
         mRailEntries.addAll(SettingsHubHelper.buildRailEntries(getContext(), mRawItems));
+        mLastRailStateSignature = buildRailSummarySignature();
         if (mSelectedRailPosition >= mRailEntries.size()) {
             mSelectedRailPosition = 0;
         }
@@ -705,7 +727,6 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         float density = ctx.getResources().getDisplayMetrics().density;
         MainUIData uiData = MainUIData.instance(ctx);
         GeneralData generalData = GeneralData.instance(ctx);
-        MediaServiceData mediaData = MediaServiceData.instance();
 
         int onSurface = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurface, R.color.m3_on_surface);
         int onSurfaceVariant = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurfaceVariant, R.color.m3_on_surface_variant);
@@ -776,16 +797,14 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         List<ChipItem> swatchItems = new ArrayList<>();
         int currentAccent = uiData.getAccentColor();
         int selectedChip = 0;
-        for (int i = 0; i < ACCENT_PRESETS.length; i++) {
-            int color = ACCENT_PRESETS[i][1];
-            String name = getString(ACCENT_PRESETS[i][0]);
-            if (color == 0) {
-                swatchItems.add(new ChipItem(0, getString(R.string.accent_color_reset)));
-            } else {
-                swatchItems.add(new ChipItem(color, name, color));
-            }
+        swatchItems.add(new ChipItem(0, getString(R.string.accent_color_reset)));
+        int[][] accentPresets = MainUISettingsPresenter.ACCENT_PRESETS;
+        for (int i = 0; i < accentPresets.length; i++) {
+            int color = accentPresets[i][1];
+            String name = getString(accentPresets[i][0]);
+            swatchItems.add(new ChipItem(color, name, color));
             if (currentAccent == color) {
-                selectedChip = i;
+                selectedChip = i + 1;
             }
         }
         swatchItems.add(new ChipItem(-1, getString(R.string.accent_color_custom)));
@@ -832,6 +851,7 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
             uiData.setCardPreviewType(next);
             uiData.persistNow();
             syncPreviewLabel.run();
+            mLastQuickControlsSignature = buildQuickControlsSignature();
         };
         previewRow.setOnClickListener(v -> cyclePreview.run());
         previewRow.setOnStepListener(delta -> cyclePreview.run());
@@ -840,7 +860,7 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
 
         // 6. Global Clock M3Switch
         M3QuickToggleRow clockRow = new M3QuickToggleRow(ctx);
-        clockRow.setTitle(getString(R.string.player_show_global_clock));
+        clockRow.setTitle(getString(R.string.app_corner_clock));
         clockRow.setSegmentedPosition(false, false);
         clockRow.bindSwitch(generalData.isGlobalClockEnabled(), false);
         clockRow.setOnClickListener(v -> {
@@ -848,13 +868,14 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
             generalData.setGlobalClockEnabled(next);
             clockRow.bindSwitch(next, true);
             uiData.onDataChange();
+            mLastQuickControlsSignature = buildQuickControlsSignature();
         });
         attachReturnToRailOnLeft(clockRow);
         addSpacedRow(clockRow, Math.round(4 * density));
 
         // 7. Rounded Card Corners M3Switch
         M3QuickToggleRow cornersRow = new M3QuickToggleRow(ctx);
-        cornersRow.setTitle(getString(R.string.settings_rounded_corners));
+        cornersRow.setTitle(getString(R.string.rounded_card_corners));
         cornersRow.setSegmentedPosition(false, false);
         cornersRow.bindSwitch(uiData.isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS), false);
         cornersRow.setOnClickListener(v -> {
@@ -868,11 +889,12 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
             cornersRow.bindSwitch(next, true);
             markNeedsRestart();
             refreshLivePreview();
+            mLastQuickControlsSignature = buildQuickControlsSignature();
         });
         attachReturnToRailOnLeft(cornersRow);
         addSpacedRow(cornersRow, Math.round(4 * density));
 
-        // 7b. Redesigned Android TV UI M3Switch (defaults to off / classic UI)
+        // 7b. Redesigned Android TV UI M3Switch (defaults to on)
         M3QuickToggleRow redesignRow = new M3QuickToggleRow(ctx);
         redesignRow.setTitle(getString(R.string.tv_redesign_ui));
         redesignRow.setSegmentedPosition(false, false);
@@ -883,6 +905,7 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
             uiData.persistNow();
             redesignRow.bindSwitch(next, true);
             markNeedsRestart();
+            mLastQuickControlsSignature = buildQuickControlsSignature();
         });
         attachReturnToRailOnLeft(redesignRow);
         addSpacedRow(redesignRow, Math.round(4 * density));
@@ -897,59 +920,49 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
             uiData.setCardMultilineTitleEnabled(next);
             uiData.persistNow();
             multilineRow.bindSwitch(next, true);
+            mLastQuickControlsSignature = buildQuickControlsSignature();
         });
         attachReturnToRailOnLeft(multilineRow);
         addSpacedRow(multilineRow, Math.round(4 * density));
 
-        // 9. Hide Shorts Everywhere M3Switch
-        M3QuickToggleRow shortsRow = new M3QuickToggleRow(ctx);
-        shortsRow.setTitle(getString(R.string.hide_shorts_everywhere));
-        shortsRow.setSegmentedPosition(false, false);
-        shortsRow.bindSwitch(mediaData.isContentHidden(MediaServiceData.CONTENT_SHORTS_ALL), false);
-        shortsRow.setOnClickListener(v -> {
-            boolean next = !mediaData.isContentHidden(MediaServiceData.CONTENT_SHORTS_ALL);
-            mediaData.setContentHidden(MediaServiceData.CONTENT_SHORTS_ALL, next);
-            BrowsePresenter.instance(ctx).enableSection(MediaGroup.TYPE_SHORTS, !next);
-            shortsRow.bindSwitch(next, true);
-        });
-        attachReturnToRailOnLeft(shortsRow);
-        addSpacedRow(shortsRow, Math.round(4 * density));
-
-        // 10. Video Grid Scale stepper
+        // 9. Video Grid Scale stepper
         M3QuickToggleRow gridScaleRow = new M3QuickToggleRow(ctx);
         gridScaleRow.setTitle(getString(R.string.video_grid_scale));
         gridScaleRow.setSegmentedPosition(false, false);
         gridScaleRow.bindValuePill(String.format(Locale.US, "%.2gx", uiData.getVideoGridScale()));
-        Runnable stepGridScale = () -> {
-            float next = nextScaleStep(uiData.getVideoGridScale());
+        M3QuickToggleRow.OnStepListener stepGridScale = delta -> {
+            float next = nextScaleStep(uiData.getVideoGridScale(), delta);
             uiData.setVideoGridScale(next);
             uiData.persistNow();
             gridScaleRow.bindValuePill(String.format(Locale.US, "%.2gx", next));
             markNeedsRestart();
+            mLastQuickControlsSignature = buildQuickControlsSignature();
         };
-        gridScaleRow.setOnClickListener(v -> stepGridScale.run());
-        gridScaleRow.setOnStepListener(delta -> stepGridScale.run());
+        gridScaleRow.setOnClickListener(v -> stepGridScale.onStep(1));
+        gridScaleRow.setOnStepListener(stepGridScale);
         attachReturnToRailOnLeft(gridScaleRow);
         addSpacedRow(gridScaleRow, Math.round(4 * density));
 
-        // 11. UI Scale stepper (last in segmented group)
+        // 10. UI Scale stepper (last in segmented group)
         M3QuickToggleRow uiScaleRow = new M3QuickToggleRow(ctx);
         uiScaleRow.setTitle(getString(R.string.settings_ui_scale));
         uiScaleRow.setSegmentedPosition(false, true);
         uiScaleRow.bindValuePill(String.format(Locale.US, "%.2gx", uiData.getUIScale()));
-        Runnable stepUiScale = () -> {
-            float next = nextScaleStep(uiData.getUIScale());
+        M3QuickToggleRow.OnStepListener stepUiScale = delta -> {
+            float next = nextScaleStep(uiData.getUIScale(), delta);
             uiData.setUIScale(next);
             uiData.persistNow();
             uiScaleRow.bindValuePill(String.format(Locale.US, "%.2gx", next));
             markNeedsRestart();
+            mLastQuickControlsSignature = buildQuickControlsSignature();
         };
-        uiScaleRow.setOnClickListener(v -> stepUiScale.run());
-        uiScaleRow.setOnStepListener(delta -> stepUiScale.run());
+        uiScaleRow.setOnClickListener(v -> stepUiScale.onStep(1));
+        uiScaleRow.setOnStepListener(stepUiScale);
         attachReturnToRailOnLeft(uiScaleRow);
         addSpacedRow(uiScaleRow, Math.round(6 * density));
 
         refreshLivePreview();
+        mLastQuickControlsSignature = buildQuickControlsSignature();
     }
 
     private void buildLivePreviewCard(Context ctx, float density) {
@@ -1096,6 +1109,7 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         mPreviewBadge.setTextColor(onPrimaryContainer);
         mPreviewTitle.setTextColor(onSurface);
         mPreviewSubtitle.setTextColor(onSurfaceVariant);
+        mLastQuickControlsSignature = buildQuickControlsSignature();
     }
 
     // =========================================================================
@@ -1272,6 +1286,52 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
                 && mSelectedRailPosition >= 0 && mSelectedRailPosition < mRailEntries.size()) {
             mRailAdapter.notifyItemChanged(mSelectedRailPosition);
         }
+        mLastRailStateSignature = buildRailSummarySignature();
+    }
+
+    private String buildRailSummarySignature() {
+        if (!isAdded() || getContext() == null) {
+            return "";
+        }
+        Context ctx = getContext();
+        Account account = MediaServiceManager.instance().getSelectedAccount();
+        String accountName = account != null ? account.getName() : "";
+        Locale locale = LocaleUtility.getCurrentLocale(ctx);
+        MainUIData uiData = MainUIData.instance(ctx);
+        ColorScheme scheme = uiData.getColorScheme();
+        PlayerData playerData = PlayerData.instance(ctx);
+        SponsorBlockData sb = SponsorBlockData.instance(ctx);
+        DeArrowData da = DeArrowData.instance(ctx);
+        return mRawItems.size()
+                + "|" + accountName
+                + "|" + locale.getLanguage() + "_" + locale.getCountry()
+                + "|" + (scheme != null ? scheme.nameResId : 0)
+                + "|" + playerData.getSpeed()
+                + "|" + playerData.isAfrEnabled()
+                + "|" + (playerData.getSubtitleStyle() != null ? playerData.getSubtitleStyle().nameResId : 0)
+                + "|" + sb.isSponsorBlockEnabled()
+                + "|" + da.isReplaceTitlesEnabled()
+                + "|" + da.isReplaceThumbnailsEnabled();
+    }
+
+    private String buildQuickControlsSignature() {
+        if (!isAdded() || getContext() == null) {
+            return "";
+        }
+        Context ctx = getContext();
+        MainUIData uiData = MainUIData.instance(ctx);
+        GeneralData generalData = GeneralData.instance(ctx);
+        ColorScheme scheme = uiData.getColorScheme();
+        return (scheme != null ? scheme.nameResId : 0)
+                + "|" + uiData.getAccentColor()
+                + "|" + uiData.getCardPreviewType()
+                + "|" + generalData.isGlobalClockEnabled()
+                + "|" + uiData.isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS)
+                + "|" + uiData.isTvRedesignEnabled()
+                + "|" + uiData.isCardMultilineTitleEnabled()
+                + "|" + uiData.getVideoGridScale()
+                + "|" + uiData.getUIScale()
+                + "|" + mNeedsRestart;
     }
 
     private void flushPendingCategoryFinish() {
@@ -1292,13 +1352,22 @@ public class SettingsGridFragment extends Fragment implements SettingsSection, B
         mDetailContainer.addView(view, lp);
     }
 
-    private float nextScaleStep(float current) {
-        for (int i = 0; i < SCALE_STEPS.length; i++) {
-            if (SCALE_STEPS[i] > current + 0.03f) {
-                return SCALE_STEPS[i];
+    private float nextScaleStep(float current, int delta) {
+        float[] steps = MainUISettingsPresenter.QUICK_SCALE_STEPS;
+        if (delta < 0) {
+            for (int i = steps.length - 1; i >= 0; i--) {
+                if (steps[i] < current - 0.03f) {
+                    return steps[i];
+                }
+            }
+            return steps[steps.length - 1];
+        }
+        for (int i = 0; i < steps.length; i++) {
+            if (steps[i] > current + 0.03f) {
+                return steps[i];
             }
         }
-        return SCALE_STEPS[0];
+        return steps[0];
     }
 
     // =========================================================================
