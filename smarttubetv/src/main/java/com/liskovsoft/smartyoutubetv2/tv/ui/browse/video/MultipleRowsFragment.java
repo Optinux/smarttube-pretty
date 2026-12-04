@@ -1,6 +1,7 @@
 package com.liskovsoft.smartyoutubetv2.tv.ui.browse.video;
 
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.view.View;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
@@ -102,14 +103,14 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
             gridView.addOnScrollListener(new RecyclerView.OnScrollListener() {
                 @Override
                 public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
-                    if (mHeroSpotlightPresenter != null) {
+                    if (dy != 0 && mHeroSpotlightPresenter != null && mHeroSpotlightRow != null) {
                         mHeroSpotlightPresenter.onScrollChanged();
                     }
                 }
 
                 @Override
                 public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
-                    if (mHeroSpotlightPresenter != null) {
+                    if (mHeroSpotlightPresenter != null && mHeroSpotlightRow != null) {
                         mHeroSpotlightPresenter.onScrollDragging(newState == RecyclerView.SCROLL_STATE_DRAGGING);
                     }
                 }
@@ -492,6 +493,7 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
         if (mRowsAdapter == null || mHeroSpotlightRow == null) {
             return;
         }
+        int insertOffset = (mShelfChipRow == null) ? 1 : 0;
         List<ChipItem> chips = new ArrayList<>();
         int listRowCount = 0;
         for (int i = 0; i < mRowsAdapter.size(); i++) {
@@ -501,7 +503,8 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
                 HeaderItem hi = ((ListRow) obj).getHeaderItem();
                 String title = hi != null && hi.getName() != null ? hi.getName() : "";
                 if (!title.isEmpty()) {
-                    chips.add(new ChipItem(i, title));
+                    int targetRowPos = i >= 1 ? i + insertOffset : i;
+                    chips.add(new ChipItem(targetRowPos, title));
                 }
             }
         }
@@ -525,12 +528,27 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
             });
             mShelfChipRow.setChips(chips, 0);
             mRowsAdapter.add(1, mShelfChipRow);
-            // Recompute chip row targets now that ShelfChipRow shifted ListRow indices by +1
-            syncShelfChips();
-        } else {
+        } else if (!areChipListsEqual(mShelfChipRow.getChips(), chips)) {
             mShelfChipRow.setChips(chips, mShelfChipRow.getSelectedIndex());
-            mRowsAdapter.notifyArrayItemRangeChanged(1, 1);
+            int chipIndex = mRowsAdapter.indexOf(mShelfChipRow);
+            if (chipIndex >= 0) {
+                mRowsAdapter.notifyArrayItemRangeChanged(chipIndex, 1);
+            }
         }
+    }
+
+    private static boolean areChipListsEqual(List<ChipItem> existing, List<ChipItem> updated) {
+        if (existing.size() != updated.size()) {
+            return false;
+        }
+        for (int i = 0; i < existing.size(); i++) {
+            ChipItem a = existing.get(i);
+            ChipItem b = updated.get(i);
+            if (a.id != b.id || !TextUtils.equals(a.label, b.label)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void restorePosition() {

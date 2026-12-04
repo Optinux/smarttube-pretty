@@ -57,8 +57,13 @@ public class M3ChipBarView extends HorizontalScrollView {
     private LinearLayout mContainer;
     private final List<ChipItem> mItems = new ArrayList<>();
     private final List<LinearLayout> mChipViews = new ArrayList<>();
+    private final List<Boolean> mChipSelectedStates = new ArrayList<>();
     private int mSelectedIndex = 0;
     private OnChipSelectedListener mListener;
+
+    private boolean mTvRedesign;
+    private Typeface mRegularTypeface;
+    private Typeface mMediumTypeface;
 
     private int mSurfaceHigh;
     private int mPrimaryContainer;
@@ -99,6 +104,10 @@ public class M3ChipBarView extends HorizontalScrollView {
         mContainer.setClipChildren(false);
         addView(mContainer, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
 
+        mTvRedesign = ViewUtil.isTvRedesignEnabled(context);
+        mRegularTypeface = Typeface.DEFAULT;
+        mMediumTypeface = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+
         resolveThemeColors();
     }
 
@@ -107,12 +116,38 @@ public class M3ChipBarView extends HorizontalScrollView {
     }
 
     public void setChips(List<ChipItem> items, int selectedIndex) {
+        int newCount = items != null ? items.size() : 0;
+        int clampedSelected = Math.max(0, Math.min(selectedIndex, Math.max(0, newCount - 1)));
+        if (mChipViews.size() == mItems.size() && areChipItemsEqual(mItems, items)) {
+            if (clampedSelected != mSelectedIndex) {
+                setSelectedIndex(clampedSelected);
+            }
+            return;
+        }
         mItems.clear();
         if (items != null) {
             mItems.addAll(items);
         }
-        mSelectedIndex = Math.max(0, Math.min(selectedIndex, Math.max(0, mItems.size() - 1)));
+        mSelectedIndex = clampedSelected;
         rebuildChips();
+    }
+
+    private static boolean areChipItemsEqual(List<ChipItem> existing, @Nullable List<ChipItem> incoming) {
+        int incomingSize = incoming != null ? incoming.size() : 0;
+        if (existing.size() != incomingSize) {
+            return false;
+        }
+        for (int i = 0; i < incomingSize; i++) {
+            ChipItem a = existing.get(i);
+            ChipItem b = incoming.get(i);
+            if (a.id != b.id
+                    || a.hasDot != b.hasDot
+                    || a.dotColor != b.dotColor
+                    || !TextUtils.equals(a.label, b.label)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public void setSelectedIndex(int selectedIndex) {
@@ -130,34 +165,63 @@ public class M3ChipBarView extends HorizontalScrollView {
     }
 
     public void refreshThemeColors() {
-        resolveThemeColors();
+        if (!resolveThemeColors()) {
+            return;
+        }
         for (int i = 0; i < mChipViews.size(); i++) {
             updateChipVisual(i, mChipViews.get(i).hasFocus(), false);
         }
     }
 
-    private void resolveThemeColors() {
+    private boolean resolveThemeColors() {
         Context ctx = getContext();
         float density = ctx.getResources().getDisplayMetrics().density;
-        mSurfaceHigh = ViewUtil.getThemeColor(ctx, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
-        mPrimaryContainer = ViewUtil.getThemeColor(ctx, R.attr.m3PrimaryContainer, R.color.m3_grey_primary_container);
-        mSecondaryContainer = ViewUtil.getThemeColor(ctx, R.attr.m3SecondaryContainer, R.color.m3_grey_secondary_container);
-        mOnPrimaryContainer = ViewUtil.getThemeColor(ctx, R.attr.m3OnPrimaryContainer, R.color.m3_grey_on_primary_container);
-        mOnSecondaryContainer = ViewUtil.getThemeColor(ctx, R.attr.m3OnSecondaryContainer, R.color.m3_grey_on_secondary_container);
-        mOnSurfaceVariant = ViewUtil.getTvOnSurfaceVariantColor(ctx);
-        mOutline = ViewUtil.getThemeColor(ctx, R.attr.m3Outline, R.color.m3_grey_outline);
-        mOutlineVariant = ViewUtil.getThemeColor(ctx, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
-        mPillRadiusPx = ctx.getResources().getDimension(R.dimen.m3_pill_corner_radius);
-        mSelectedRadiusPx = 12f * density;
-        mFocusStrokePx = ViewUtil.getTvFocusStrokePx(ctx);
-        mHairlineStrokePx = ctx.getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
+        int surfaceHigh = ViewUtil.getThemeColor(ctx, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
+        int primaryContainer = ViewUtil.getThemeColor(ctx, R.attr.m3PrimaryContainer, R.color.m3_grey_primary_container);
+        int secondaryContainer = ViewUtil.getThemeColor(ctx, R.attr.m3SecondaryContainer, R.color.m3_grey_secondary_container);
+        int onPrimaryContainer = ViewUtil.getThemeColor(ctx, R.attr.m3OnPrimaryContainer, R.color.m3_grey_on_primary_container);
+        int onSecondaryContainer = ViewUtil.getThemeColor(ctx, R.attr.m3OnSecondaryContainer, R.color.m3_grey_on_secondary_container);
+        int onSurfaceVariant = ViewUtil.getTvOnSurfaceVariantColor(ctx);
+        int outline = ViewUtil.getThemeColor(ctx, R.attr.m3Outline, R.color.m3_grey_outline);
+        int outlineVariant = ViewUtil.getThemeColor(ctx, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
+        float pillRadiusPx = ctx.getResources().getDimension(R.dimen.m3_pill_corner_radius);
+        float selectedRadiusPx = 12f * density;
+        int focusStrokePx = ViewUtil.getTvFocusStrokePx(ctx);
+        int hairlineStrokePx = ctx.getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
+
+        boolean changed = mSurfaceHigh != surfaceHigh
+                || mPrimaryContainer != primaryContainer
+                || mSecondaryContainer != secondaryContainer
+                || mOnPrimaryContainer != onPrimaryContainer
+                || mOnSecondaryContainer != onSecondaryContainer
+                || mOnSurfaceVariant != onSurfaceVariant
+                || mOutline != outline
+                || mOutlineVariant != outlineVariant
+                || mPillRadiusPx != pillRadiusPx
+                || mSelectedRadiusPx != selectedRadiusPx
+                || mFocusStrokePx != focusStrokePx
+                || mHairlineStrokePx != hairlineStrokePx;
+
+        mSurfaceHigh = surfaceHigh;
+        mPrimaryContainer = primaryContainer;
+        mSecondaryContainer = secondaryContainer;
+        mOnPrimaryContainer = onPrimaryContainer;
+        mOnSecondaryContainer = onSecondaryContainer;
+        mOnSurfaceVariant = onSurfaceVariant;
+        mOutline = outline;
+        mOutlineVariant = outlineVariant;
+        mPillRadiusPx = pillRadiusPx;
+        mSelectedRadiusPx = selectedRadiusPx;
+        mFocusStrokePx = focusStrokePx;
+        mHairlineStrokePx = hairlineStrokePx;
+        return changed;
     }
 
     private void rebuildChips() {
         mContainer.removeAllViews();
         mChipViews.clear();
+        mChipSelectedStates.clear();
         Context ctx = getContext();
-        boolean tvRedesign = ViewUtil.isTvRedesignEnabled(ctx);
         float density = ctx.getResources().getDisplayMetrics().density;
         int gap = Math.round(10 * density);
         int padH = Math.round(14 * density);
@@ -174,7 +238,7 @@ public class M3ChipBarView extends HorizontalScrollView {
             chip.setFocusable(true);
             chip.setFocusableInTouchMode(true);
             chip.setClickable(true);
-            chip.setMinimumHeight(Math.round((tvRedesign ? 44 : 36) * density));
+            chip.setMinimumHeight(Math.round((mTvRedesign ? 44 : 36) * density));
             chip.setPaddingRelative(padH, padV, padH, padV);
 
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -198,10 +262,8 @@ public class M3ChipBarView extends HorizontalScrollView {
             TextView label = new TextView(ctx);
             label.setTag("label");
             label.setText(item.label);
-            if (tvRedesign) {
-                label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            }
-            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, tvRedesign ? 14 : 13);
+            label.setTypeface(mTvRedesign ? mMediumTypeface : mRegularTypeface);
+            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, mTvRedesign ? 14 : 13);
             label.setSingleLine(true);
             label.setEllipsize(TextUtils.TruncateAt.END);
             label.setIncludeFontPadding(false);
@@ -223,6 +285,7 @@ public class M3ChipBarView extends HorizontalScrollView {
             });
 
             mChipViews.add(chip);
+            mChipSelectedStates.add(null);
             mContainer.addView(chip, lp);
             updateChipVisual(index, false, false);
         }
@@ -259,6 +322,18 @@ public class M3ChipBarView extends HorizontalScrollView {
         }
         LinearLayout chip = mChipViews.get(index);
         boolean selected = index == mSelectedIndex;
+        Boolean prevFocused = (Boolean) chip.getTag(R.id.m3_focus_state_tag);
+        Boolean prevSelected = index < mChipSelectedStates.size() ? mChipSelectedStates.get(index) : null;
+        boolean focusChanged = prevFocused != null && prevFocused != focused;
+        boolean selectionChanged = prevSelected != null && prevSelected != selected;
+
+        if (animate && !focusChanged && !selectionChanged && chip.getBackground() != null) {
+            return;
+        }
+
+        if (index < mChipSelectedStates.size()) {
+            mChipSelectedStates.set(index, selected);
+        }
         if (!animate) {
             M3Motion.cancelFocusAnimations(chip);
         }
@@ -270,29 +345,45 @@ public class M3ChipBarView extends HorizontalScrollView {
         int restingStroke = selected ? Color.TRANSPARENT : mOutlineVariant;
         int focusedStroke = mOutline;
 
-        int fromFill = focused ? restingFill : focusedFill;
+        int fromFill;
+        int fromStroke;
+        int fromStrokePx;
+        int fromText;
+        if (animate && selectionChanged && !focusChanged) {
+            boolean wasSelected = prevSelected;
+            fromFill = focused
+                    ? (wasSelected ? mPrimaryContainer : mSecondaryContainer)
+                    : (wasSelected ? mPrimaryContainer : ColorUtils.setAlphaComponent(mSurfaceHigh, 200));
+            fromStroke = focused ? mOutline : (wasSelected ? Color.TRANSPARENT : mOutlineVariant);
+            fromStrokePx = focused ? mFocusStrokePx : (wasSelected ? 0 : mHairlineStrokePx);
+            fromText = focused
+                    ? (wasSelected ? mOnPrimaryContainer : mOnSecondaryContainer)
+                    : (wasSelected ? mOnPrimaryContainer : mOnSurfaceVariant);
+            // Selection changed while focus state stayed the same; nudge tag so color transition animates
+            chip.setTag(R.id.m3_focus_state_tag, !focused);
+        } else {
+            fromFill = focused ? restingFill : focusedFill;
+            fromStroke = focused ? restingStroke : focusedStroke;
+            fromStrokePx = focused ? (selected ? 0 : mHairlineStrokePx) : mFocusStrokePx;
+            fromText = focused ? restingText : focusedText;
+        }
+
         int toFill = focused ? focusedFill : restingFill;
-        int fromStroke = focused ? restingStroke : focusedStroke;
         int toStroke = focused ? focusedStroke : restingStroke;
-        int fromStrokePx = focused ? (selected ? 0 : mHairlineStrokePx) : mFocusStrokePx;
         int toStrokePx = focused ? mFocusStrokePx : (selected ? 0 : mHairlineStrokePx);
-        int fromText = focused ? restingText : focusedText;
         int toText = focused ? focusedText : restingText;
         float radius = selected ? mSelectedRadiusPx : mPillRadiusPx;
 
         TextView label = chip.findViewWithTag("label");
         if (label != null) {
-            label.setTypeface(Typeface.create(selected || focused ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
+            Typeface targetTypeface = (selected || focused) ? mMediumTypeface : mRegularTypeface;
+            if (label.getTypeface() != targetTypeface) {
+                label.setTypeface(targetTypeface);
+            }
         }
 
-        if (animate) {
-            // Reset focus tag so selection changes on an already-focused chip animate smoothly too.
-            chip.setTag(R.id.m3_focus_state_tag, !focused);
-        }
-        float prevRadius = chip.getBackground() instanceof GradientDrawable && animate
-                ? (selected ? mPillRadiusPx : mSelectedRadiusPx)
-                : radius;
-        if (animate && chip.getBackground() instanceof GradientDrawable) {
+        if (animate && selectionChanged && chip.getBackground() instanceof GradientDrawable) {
+            float prevRadius = selected ? mPillRadiusPx : mSelectedRadiusPx;
             M3Motion.animateCornerMorph(chip, (GradientDrawable) chip.getBackground(), prevRadius, radius);
         }
 
@@ -305,7 +396,7 @@ public class M3ChipBarView extends HorizontalScrollView {
                 toStroke,
                 fromStrokePx,
                 toStrokePx,
-                animate && chip.getBackground() instanceof GradientDrawable ? -1f : radius,
+                animate && selectionChanged && chip.getBackground() instanceof GradientDrawable ? -1f : radius,
                 (fraction, currentFill) -> {
                     if (label != null) {
                         label.setTextColor(ColorUtils.blendARGB(fromText, toText, fraction));

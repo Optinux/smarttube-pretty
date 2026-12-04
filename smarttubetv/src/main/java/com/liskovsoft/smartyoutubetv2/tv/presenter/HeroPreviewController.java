@@ -48,6 +48,8 @@ import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
 import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
 
 import java.io.File;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import io.reactivex.disposables.Disposable;
 
@@ -64,7 +66,9 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
 
     private static final String TAG = HeroPreviewController.class.getSimpleName();
     static final long AUTO_ADVANCE_DURATION_MS = 10_000L;
-    private static final long LOAD_TIMEOUT_MS = 8_000L;
+    private static final long FORMAT_LOAD_TIMEOUT_MS = 25_000L;
+    private static final long LOAD_TIMEOUT_MS = 10_000L;
+    private static final long RETRY_COOLDOWN_MS = 15_000L;
     private static final long BUFFER_STALL_TIMEOUT_MS = 1_200L;
     private static final long TIMER_TICK_MS = 100L;
     private static final long FORMAT_CACHE_TTL_MS = 10 * 60_000L;
@@ -73,7 +77,9 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
     private static final int MAX_PREVIEW_HEIGHT = 720;
     private static final int MAX_PREVIEW_BITRATE = 2_500_000;
 
-    private static SimpleCache sSharedCache;
+    private static final Object sCacheLock = new Object();
+    private static volatile SimpleCache sSharedCache;
+    private static boolean sCacheInitScheduled;
 
     private static final class CachedFormat {
         final MediaItemFormatInfo formatInfo;
@@ -93,7 +99,8 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
     private final PlayerView mPlayerView;
     private final Listener mListener;
     private final Handler mHandler = new Handler(Looper.getMainLooper());
-    private final ExoMediaSourceFactory mMediaSourceFactory;
+    private ExoMediaSourceFactory mMediaSourceFactory;
+    private boolean mFactoryHasCache;
     private final LruCache<String, CachedFormat> mFormatCache = new LruCache<>(8);
 
     private SimpleExoPlayer mPlayer;
@@ -104,9 +111,13 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
     private Video mCurrentVideo;
     private Video mNextVideo;
     private String mActiveVideoId;
+    private String mLoadingVideoId;
+    private String mPreparedVideoId;
+    private long mFormatLoadStartMs;
+    private long mLastFallbackElapsedMs;
 
     private boolean mIsResumed = true;
-    private boolean mIsHeroVisible = true;
+    private boolean mIsHeroVisible = false;
     private boolean mIsUserInteracting = false;
     private boolean mHasRenderedFirstFrame = false;
     private boolean mAbortedToThumbnail = false;
@@ -152,24 +163,52 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
         mAppContext = context.getApplicationContext();
         mPlayerView = playerView;
         mListener = listener;
-        mMediaSourceFactory = new ExoMediaSourceFactory(mAppContext, getOrCreateCache(mAppContext));
+        initCacheAsync(mAppContext);
     }
 
-    @Nullable
-    private static synchronized SimpleCache getOrCreateCache(Context context) {
-        if (sSharedCache == null) {
-            try {
-                File cacheDir = new File(context.getCacheDir(), "hero_preview_cache");
-                sSharedCache = new SimpleCache(
-                        cacheDir,
-                        new LeastRecentlyUsedCacheEvictor(PREVIEW_CACHE_MAX_BYTES),
-                        new ExoDatabaseProvider(context));
-            } catch (Throwable t) {
-                Log.w(TAG, "Unable to initialize hero preview SimpleCache: " + t.getMessage());
-                sSharedCache = null;
-            }
+    private static void initCacheAsync(@NonNull Context context) {
+        if (sSharedCache != null) {
+            return;
         }
-        return sSharedCache;
+        final Context appContext = context.getApplicationContext();
+        synchronized (sCacheLock) {
+            if (sSharedCache != null || sCacheInitScheduled) {
+                return;
+            }
+            sCacheInitScheduled = true;
+        }
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        executor.execute(() -> {
+            synchronized (sCacheLock) {
+                if (sSharedCache != null) {
+                    return;
+                }
+                try {
+                    File cacheDir = new File(appContext.getCacheDir(), "hero_preview_cache");
+                    sSharedCache = new SimpleCache(
+                            cacheDir,
+                            new LeastRecentlyUsedCacheEvictor(PREVIEW_CACHE_MAX_BYTES),
+                            new ExoDatabaseProvider(appContext));
+                } catch (Throwable t) {
+                    Log.w(TAG, "Unable to initialize hero preview SimpleCache: " + t.getMessage());
+                    sSharedCache = null;
+                }
+            }
+        });
+        executor.shutdown();
+    }
+
+    @NonNull
+    private ExoMediaSourceFactory getMediaSourceFactory() {
+        SimpleCache cache = sSharedCache;
+        if (mMediaSourceFactory == null || (!mFactoryHasCache && cache != null)) {
+            if (mMediaSourceFactory != null) {
+                mMediaSourceFactory.release();
+            }
+            mMediaSourceFactory = new ExoMediaSourceFactory(mAppContext, cache);
+            mFactoryHasCache = cache != null;
+        }
+        return mMediaSourceFactory;
     }
 
     void bindVideo(@Nullable Video video, @Nullable Video nextVideo) {
@@ -177,13 +216,22 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
         mNextVideo = nextVideo;
         mActiveVideoId = video != null ? video.videoId : null;
         mAbortedToThumbnail = false;
+        mLastFallbackElapsedMs = 0L;
 
         resetToThumbnailImmediate();
         resetPlaybackTimer();
         cancelPreloadWork();
 
         if (!canStartVideoPreview(video)) {
-            stopPlayerKeepThumbnail();
+            stopPlayerKeepThumbnail(true);
+            return;
+        }
+
+        if (!mIsResumed || !mIsHeroVisible) {
+            boolean keepMatchingLoad = !TextUtils.isEmpty(mActiveVideoId)
+                    && TextUtils.equals(mActiveVideoId, mLoadingVideoId)
+                    && isFormatRequestActive();
+            stopPlayerKeepThumbnail(!keepMatchingLoad);
             return;
         }
 
@@ -242,6 +290,8 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
         mNextVideo = nextVideo;
         if (mHasRenderedFirstFrame && mIsResumed && mIsHeroVisible) {
             preloadNextVideo();
+        } else if (mAbortedToThumbnail && mNextVideo != null && canAccumulatePlaybackTime()) {
+            startPlaybackTicker();
         }
     }
 
@@ -265,6 +315,13 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
         stopPlaybackTicker();
         disposeFormatRequest();
         cancelPreloadWork();
+        mAbortedToThumbnail = false;
+        mLastFallbackElapsedMs = 0L;
+        mPreparedVideoId = null;
+
+        if (mMediaSourceFactory != null) {
+            mMediaSourceFactory.release();
+        }
 
         if (mPlayer != null) {
             try {
@@ -289,22 +346,32 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
             return;
         }
         if (!canStartVideoPreview(mCurrentVideo)) {
-            stopPlayerKeepThumbnail();
+            stopPlayerKeepThumbnail(true);
             return;
         }
-        if (mPlayer == null) {
-            // Re-initialize preview at the same item when returning home after onStop/release
+        if (mAbortedToThumbnail) {
+            long elapsedSinceFallback = SystemClock.elapsedRealtime() - mLastFallbackElapsedMs;
+            if (mLastFallbackElapsedMs > 0L && elapsedSinceFallback < RETRY_COOLDOWN_MS) {
+                if (canAccumulatePlaybackTime()) {
+                    startPlaybackTicker();
+                }
+                return;
+            }
             mAbortedToThumbnail = false;
+            mLastFallbackElapsedMs = 0L;
             resetToThumbnailImmediate();
             startLoadingCurrentVideo(mCurrentVideo);
             return;
         }
-        if (mAbortedToThumbnail) {
-            return;
-        }
-        if (mPlayer.getPlaybackState() == Player.STATE_IDLE && mActiveVideoId != null) {
+        if (mPlayer == null
+                || !TextUtils.equals(mActiveVideoId, mPreparedVideoId)
+                || mPlayer.getPlaybackState() == Player.STATE_IDLE) {
             startLoadingCurrentVideo(mCurrentVideo);
             return;
+        }
+        if (!mHasRenderedFirstFrame) {
+            mHandler.removeCallbacks(mLoadTimeoutTask);
+            mHandler.postDelayed(mLoadTimeoutTask, LOAD_TIMEOUT_MS);
         }
         mPlayer.setPlayWhenReady(true);
         if (mHasRenderedFirstFrame && mPlayer.getPlaybackState() == Player.STATE_READY) {
@@ -318,43 +385,67 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
     private void pausePlaybackAndTimer() {
         cancelTimeouts();
         stopPlaybackTicker();
-        disposeFormatRequest();
         if (mPlayer != null) {
             mPlayer.setPlayWhenReady(false);
         }
     }
 
     private void startLoadingCurrentVideo(@NonNull Video video) {
-        disposeFormatRequest();
-        cancelTimeouts();
-
         final String targetVideoId = video.videoId;
         if (TextUtils.isEmpty(targetVideoId)) {
             return;
         }
 
-        mHandler.postDelayed(mLoadTimeoutTask, LOAD_TIMEOUT_MS);
-
         CachedFormat cached = mFormatCache.get(targetVideoId);
         if (cached != null && cached.isFresh()) {
+            if (!TextUtils.equals(targetVideoId, mLoadingVideoId)) {
+                disposeFormatRequest();
+            }
             prepareFromFormatInfo(targetVideoId, cached.formatInfo);
             return;
         }
+
+        if (TextUtils.equals(targetVideoId, mLoadingVideoId) && isFormatRequestActive()) {
+            long elapsed = SystemClock.elapsedRealtime() - mFormatLoadStartMs;
+            long remaining = Math.max(2_000L, FORMAT_LOAD_TIMEOUT_MS - elapsed);
+            mHandler.removeCallbacks(mLoadTimeoutTask);
+            mHandler.postDelayed(mLoadTimeoutTask, remaining);
+            return;
+        }
+
+        disposeFormatRequest();
+        cancelTimeouts();
+
+        mLoadingVideoId = targetVideoId;
+        mFormatLoadStartMs = SystemClock.elapsedRealtime();
+        mHandler.postDelayed(mLoadTimeoutTask, FORMAT_LOAD_TIMEOUT_MS);
 
         ServiceManager service = YouTubeServiceManager.instance();
         service.allowRestrictedVideos(!GeneralData.instance(mAppContext).isChildModeEnabled());
         MediaItemService mediaItemService = service.getMediaItemService();
         mFormatInfoDisposable = mediaItemService.getFormatInfoObserve(targetVideoId)
                 .subscribe(formatInfo -> {
-                    if (!TextUtils.equals(targetVideoId, mActiveVideoId)) {
-                        return;
+                    if (TextUtils.equals(targetVideoId, mLoadingVideoId)) {
+                        mLoadingVideoId = null;
+                        mFormatInfoDisposable = null;
                     }
+                    // Cache valid format info even if the hero scrolled out or switched transiently while awaiting lock
                     if (formatInfo != null && !formatInfo.isUnplayable()) {
                         mFormatCache.put(targetVideoId, new CachedFormat(formatInfo));
                     }
+                    if (!TextUtils.equals(targetVideoId, mActiveVideoId)
+                            || !mIsResumed
+                            || !mIsHeroVisible
+                            || mAbortedToThumbnail) {
+                        return;
+                    }
                     prepareFromFormatInfo(targetVideoId, formatInfo);
                 }, error -> {
-                    if (TextUtils.equals(targetVideoId, mActiveVideoId)) {
+                    if (TextUtils.equals(targetVideoId, mLoadingVideoId)) {
+                        mLoadingVideoId = null;
+                        mFormatInfoDisposable = null;
+                    }
+                    if (TextUtils.equals(targetVideoId, mActiveVideoId) && mIsResumed && mIsHeroVisible) {
                         Log.w(TAG, "Hero preview format load failed: " + error.getMessage());
                         fallbackToThumbnail();
                     }
@@ -377,8 +468,12 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
         }
 
         SimpleExoPlayer player = ensurePlayer();
+        mPreparedVideoId = videoId;
         mHasRenderedFirstFrame = false;
         mAbortedToThumbnail = false;
+        mLastFallbackElapsedMs = 0L;
+        mHandler.removeCallbacks(mLoadTimeoutTask);
+        mHandler.postDelayed(mLoadTimeoutTask, LOAD_TIMEOUT_MS);
         player.setVolume(0f);
         player.setPlayWhenReady(mIsResumed && mIsHeroVisible);
         player.prepare(mediaSource, true, true);
@@ -387,16 +482,17 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
     @Nullable
     private MediaSource buildMediaSource(@NonNull MediaItemFormatInfo formatInfo) {
         try {
+            ExoMediaSourceFactory factory = getMediaSourceFactory();
             if (acceptAdaptiveFormats(formatInfo) && formatInfo.containsDashFormats() && !preferSabrLive(formatInfo)) {
-                return mMediaSourceFactory.fromDashFormatInfo(formatInfo);
+                return factory.fromDashFormatInfo(formatInfo);
             } else if (acceptAdaptiveFormats(formatInfo) && formatInfo.containsSabrFormats()) {
-                return mMediaSourceFactory.fromSabrFormatInfo(formatInfo);
+                return factory.fromSabrFormatInfo(formatInfo);
             } else if (acceptDashLive(formatInfo)) {
-                return mMediaSourceFactory.fromDashManifestUrl(formatInfo.getDashManifestUrl());
+                return factory.fromDashManifestUrl(formatInfo.getDashManifestUrl());
             } else if (formatInfo.isLive() && formatInfo.containsHlsUrl()) {
-                return mMediaSourceFactory.fromHlsPlaylist(formatInfo.getHlsManifestUrl());
+                return factory.fromHlsPlaylist(formatInfo.getHlsManifestUrl());
             } else if (formatInfo.containsUrlFormats()) {
-                return mMediaSourceFactory.fromUrlList(formatInfo.createUrlList());
+                return factory.fromUrlList(formatInfo.createUrlList());
             }
         } catch (Exception e) {
             Log.w(TAG, "Failed to build hero MediaSource: " + e.getMessage());
@@ -449,6 +545,7 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
         }
         mHandler.removeCallbacks(mLoadTimeoutTask);
         mHandler.removeCallbacks(mBufferStallTask);
+        mLastFallbackElapsedMs = 0L;
         mHasRenderedFirstFrame = true;
         crossfadeToVideo();
         if (canAccumulatePlaybackTime()) {
@@ -510,14 +607,21 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
 
     private void fallbackToThumbnail() {
         mAbortedToThumbnail = true;
-        stopPlayerKeepThumbnail();
+        mLastFallbackElapsedMs = SystemClock.elapsedRealtime();
+        stopPlayerKeepThumbnail(true);
+        if (mNextVideo != null && canAccumulatePlaybackTime()) {
+            startPlaybackTicker();
+        }
     }
 
-    private void stopPlayerKeepThumbnail() {
+    private void stopPlayerKeepThumbnail(boolean disposeFormat) {
         cancelTimeouts();
         stopPlaybackTicker();
-        disposeFormatRequest();
+        if (disposeFormat) {
+            disposeFormatRequest();
+        }
         mHasRenderedFirstFrame = false;
+        mPreparedVideoId = null;
         if (mPlayer != null) {
             try {
                 mPlayer.stop(true);
@@ -568,11 +672,13 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
     }
 
     private boolean canAccumulatePlaybackTime() {
+        if (!mIsResumed || !mIsHeroVisible || mIsUserInteracting) {
+            return false;
+        }
+        if (mAbortedToThumbnail) {
+            return mNextVideo != null;
+        }
         return mHasRenderedFirstFrame
-                && !mAbortedToThumbnail
-                && mIsResumed
-                && mIsHeroVisible
-                && !mIsUserInteracting
                 && mPlayer != null
                 && mPlayer.getPlayWhenReady()
                 && mPlayer.getPlaybackState() == Player.STATE_READY;
@@ -599,9 +705,14 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
         mHandler.removeCallbacks(mBufferStallTask);
     }
 
+    private boolean isFormatRequestActive() {
+        return mFormatInfoDisposable != null && !mFormatInfoDisposable.isDisposed();
+    }
+
     private void disposeFormatRequest() {
         RxHelper.disposeActions(mFormatInfoDisposable);
         mFormatInfoDisposable = null;
+        mLoadingVideoId = null;
     }
 
     private void cancelPreloadWork() {
@@ -614,6 +725,9 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
             return;
         }
         if (TextUtils.equals(mNextVideo.videoId, mCurrentVideo.videoId)) {
+            return;
+        }
+        if (!mHasRenderedFirstFrame || isFormatRequestActive()) {
             return;
         }
 
@@ -630,6 +744,9 @@ final class HeroPreviewController implements Player.EventListener, VideoListener
             return;
         }
         final String nextId = mNextVideo.videoId;
+        if (TextUtils.equals(nextId, mLoadingVideoId)) {
+            return;
+        }
         CachedFormat existing = mFormatCache.get(nextId);
         if (existing != null && existing.isFresh()) {
             return;

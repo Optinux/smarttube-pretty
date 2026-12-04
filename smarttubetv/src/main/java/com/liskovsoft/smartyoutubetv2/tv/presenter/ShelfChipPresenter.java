@@ -46,27 +46,45 @@ public class ShelfChipPresenter extends RowPresenter {
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT));
 
-        return new ViewHolder(wrapper);
+        return new ChipViewHolder(wrapper, chipBar);
     }
 
     @Override
     protected void onBindRowViewHolder(ViewHolder vh, Object item) {
         super.onBindRowViewHolder(vh, item);
-        if (!(item instanceof ShelfChipRow)) {
+        if (!(vh instanceof ChipViewHolder) || !(item instanceof ShelfChipRow)) {
             return;
         }
+        ChipViewHolder chipVh = (ChipViewHolder) vh;
         ShelfChipRow row = (ShelfChipRow) item;
-        M3ChipBarView chipBar = vh.view.findViewById(R.id.m3_shelf_chip_bar);
-        if (chipBar == null) {
-            return;
+        chipVh.row = row;
+        chipVh.chipBar.refreshThemeColors();
+        chipVh.chipBar.setChips(row.getChips(), row.getSelectedIndex());
+    }
+
+    @Override
+    protected void onUnbindRowViewHolder(ViewHolder vh) {
+        if (vh instanceof ChipViewHolder) {
+            ((ChipViewHolder) vh).row = null;
         }
-        chipBar.refreshThemeColors();
-        chipBar.setChips(row.getChips(), row.getSelectedIndex());
-        chipBar.setOnChipSelectedListener((index, chipItem) -> {
-            row.setSelectedIndex(index);
-            if (row.getListener() != null) {
-                row.getListener().onShelfChipClicked(chipItem.id);
-            }
-        });
+        super.onUnbindRowViewHolder(vh);
+    }
+
+    private static final class ChipViewHolder extends ViewHolder {
+        final M3ChipBarView chipBar;
+        ShelfChipRow row;
+
+        ChipViewHolder(FrameLayout wrapper, M3ChipBarView chipBar) {
+            super(wrapper);
+            this.chipBar = chipBar;
+            this.chipBar.setOnChipSelectedListener((index, chipItem) -> {
+                if (row != null) {
+                    row.setSelectedIndex(index);
+                    if (row.getListener() != null) {
+                        row.getListener().onShelfChipClicked(chipItem.id);
+                    }
+                }
+            });
+        }
     }
 }

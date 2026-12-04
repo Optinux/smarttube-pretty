@@ -94,6 +94,7 @@ public class SplashPresenter extends BasePresenter<SplashView> {
             RxHelper.setupGlobalErrorHandler();
             initGlobalPrefs();
             initProxy();
+            YouTubeServiceManager.instance().warmUpCacheIfNeeded();
             initVideoStateService();
             initStreamReminderService();
             if (getContext() != null) {
@@ -121,7 +122,6 @@ public class SplashPresenter extends BasePresenter<SplashView> {
     }
 
     private void runBackgroundTasks() {
-        YouTubeServiceManager.instance().warmUpCacheIfNeeded();
         enableHistoryIfNeeded();
         Utils.updateChannels(getContext());
         GDriveBackupWorker.schedule(getContext());

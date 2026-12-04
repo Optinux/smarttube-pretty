@@ -57,12 +57,13 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
     private BrowsePresenter mBrowsePresenter;
     private Map<Integer, BrowseSection> mSections;
     private BrowseSectionFragmentFactory mSectionFragmentFactory;
-    private Handler mHandler;
+    private final Handler mHandler = new Handler(Looper.getMainLooper());
     private ProgressBarManager mProgressBarManager;
     private boolean mIsFragmentCreated;
     private boolean mFocusOnContent;
     private boolean mIsTitleModeInitialized;
     private View mDrawerScrimView;
+    private int mLastDrawerScrimLayoutDir = -1;
     private CrashRestorer mCrashRestorer;
 
     @Override
@@ -77,7 +78,6 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
         mIsFragmentCreated = true;
 
         mSections = new HashMap<>();
-        mHandler = new Handler();
         mBrowsePresenter = BrowsePresenter.instance(getContext());
         mBrowsePresenter.setView(this);
         mProgressBarManager = new ProgressBarManager();
@@ -136,16 +136,26 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
 
         updateDrawerScrimDirection(browseFrame);
         mDrawerScrimView.addOnLayoutChangeListener(
-                (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) ->
-                        updateDrawerScrimDirection(browseFrame));
+                (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                    int width = right - left;
+                    int oldWidth = oldRight - oldLeft;
+                    int layoutDir = ViewCompat.getLayoutDirection(browseFrame);
+                    if (width != oldWidth || layoutDir != mLastDrawerScrimLayoutDir) {
+                        updateDrawerScrimDirection(browseFrame);
+                    }
+                });
     }
 
     private void updateDrawerScrimDirection(View anchor) {
         if (mDrawerScrimView == null || anchor == null) {
             return;
         }
-        boolean isRtl = ViewCompat.getLayoutDirection(anchor) == ViewCompat.LAYOUT_DIRECTION_RTL;
-        mDrawerScrimView.setScaleX(isRtl ? -1f : 1f);
+        int layoutDir = ViewCompat.getLayoutDirection(anchor);
+        mLastDrawerScrimLayoutDir = layoutDir;
+        float targetScaleX = layoutDir == ViewCompat.LAYOUT_DIRECTION_RTL ? -1f : 1f;
+        if (mDrawerScrimView.getScaleX() != targetScaleX) {
+            mDrawerScrimView.setScaleX(targetScaleX);
+        }
     }
 
     @Override
@@ -498,6 +508,7 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
             mDrawerScrimView.animate().cancel();
             mDrawerScrimView = null;
         }
+        mLastDrawerScrimLayoutDir = -1;
         mIsTitleModeInitialized = false;
 
         super.onDestroyView();
@@ -611,16 +622,10 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
 
     @Override
     public void showProgressBar(boolean show) {
-        Runnable callback;
-
-        if (show) {
-            callback = mProgressBarManager::show;
-        } else {
-            callback = mProgressBarManager::hide;
-        }
+        Runnable callback = show ? mProgressBarManager::show : mProgressBarManager::hide;
 
         // Essential. Need to run on the main thread.
-        new Handler(Looper.getMainLooper()).post(callback);
+        mHandler.post(callback);
     }
 
     @Override

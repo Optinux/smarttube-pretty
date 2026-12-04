@@ -17,6 +17,8 @@ import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.util.LruCache;
 import android.util.TypedValue;
@@ -65,6 +67,8 @@ import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Renders the immersive Netflix-style autoplaying M3 Expressive Hero Spotlight Stage
@@ -91,6 +95,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
     private static final float MIN_CARD_HEIGHT_DP = 160f;
     private static final float HERO_TOP_BAR_GAP_DP = 12f;
     private static final int MAX_GEOMETRY_RETRIES = 45;
+    private static final ExecutorService sToneExecutor = Executors.newSingleThreadExecutor();
 
     private WeakReference<HeroViewHolder> mActiveHolder = new WeakReference<>(null);
     private boolean mIsHostResumed = true;
@@ -178,7 +183,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
     public void onScrollChanged() {
         HeroViewHolder vh = mActiveHolder.get();
         if (vh != null) {
-            vh.updateViewportVisibility();
+            vh.onHostScrollChanged();
         }
     }
 
@@ -203,6 +208,8 @@ public class HeroSpotlightPresenter extends RowPresenter {
      */
     private static final class EasedHorizontalScrimDrawable extends Drawable {
         private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int[] mColors = new int[SCRIM_STOP_OFFSETS.length];
+        private final float[] mPositions = new float[SCRIM_STOP_OFFSETS.length];
         private int mColor = Color.TRANSPARENT;
         private float mMediaStartFraction = 0.35f;
         private boolean mIsRtl = false;
@@ -248,16 +255,14 @@ public class HeroSpotlightPresenter extends RowPresenter {
                     ? Math.min(0.46f, Math.max(0.28f, 1f - fadeStart - 0.06f))
                     : 0.65f;
 
-            int[] colors = new int[SCRIM_STOP_OFFSETS.length];
-            float[] positions = new float[SCRIM_STOP_OFFSETS.length];
             for (int i = 0; i < SCRIM_STOP_OFFSETS.length; i++) {
-                colors[i] = ColorUtils.setAlphaComponent(mColor, SCRIM_STOP_ALPHAS[i]);
-                positions[i] = Math.min(1f, fadeStart + fadeSpan * SCRIM_STOP_OFFSETS[i]);
+                mColors[i] = ColorUtils.setAlphaComponent(mColor, SCRIM_STOP_ALPHAS[i]);
+                mPositions[i] = Math.min(1f, fadeStart + fadeSpan * SCRIM_STOP_OFFSETS[i]);
             }
 
             float x0 = mIsRtl ? width : 0f;
             float x1 = mIsRtl ? 0f : width;
-            mPaint.setShader(new LinearGradient(x0, 0f, x1, 0f, colors, positions, Shader.TileMode.CLAMP));
+            mPaint.setShader(new LinearGradient(x0, 0f, x1, 0f, mColors, mPositions, Shader.TileMode.CLAMP));
         }
 
         @Override
@@ -288,6 +293,80 @@ public class HeroSpotlightPresenter extends RowPresenter {
         }
     }
 
+    /**
+     * Paints both the bottom metadata gradient and top edge gradient in a single View
+     * when {@code hero_scrim_top} is merged into {@code hero_scrim_vertical}.
+     */
+    private static final class CombinedVerticalScrimDrawable extends Drawable {
+        private final GradientDrawable mTopScrim;
+        private final GradientDrawable mBottomScrim;
+        private int mTopScrimHeightPx;
+
+        CombinedVerticalScrimDrawable(
+                GradientDrawable topScrim, GradientDrawable bottomScrim, int initialTopHeightPx) {
+            mTopScrim = topScrim;
+            mBottomScrim = bottomScrim;
+            mTopScrimHeightPx = Math.max(0, initialTopHeightPx);
+        }
+
+        void setTopScrimHeight(int heightPx) {
+            int clamped = Math.max(0, heightPx);
+            if (mTopScrimHeightPx != clamped) {
+                mTopScrimHeightPx = clamped;
+                updateChildBounds(getBounds());
+                invalidateSelf();
+            }
+        }
+
+        @Override
+        protected void onBoundsChange(Rect bounds) {
+            super.onBoundsChange(bounds);
+            updateChildBounds(bounds);
+        }
+
+        private void updateChildBounds(Rect bounds) {
+            if (bounds == null || bounds.isEmpty()) {
+                return;
+            }
+            mBottomScrim.setBounds(bounds);
+            mTopScrim.setBounds(
+                    bounds.left,
+                    bounds.top,
+                    bounds.right,
+                    Math.min(bounds.bottom, bounds.top + mTopScrimHeightPx));
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            if (getBounds().isEmpty()) {
+                return;
+            }
+            mBottomScrim.draw(canvas);
+            if (mTopScrimHeightPx > 0) {
+                mTopScrim.draw(canvas);
+            }
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            mTopScrim.setAlpha(alpha);
+            mBottomScrim.setAlpha(alpha);
+            invalidateSelf();
+        }
+
+        @Override
+        public void setColorFilter(@Nullable ColorFilter colorFilter) {
+            mTopScrim.setColorFilter(colorFilter);
+            mBottomScrim.setColorFilter(colorFilter);
+            invalidateSelf();
+        }
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
+    }
+
     private static final class HeroViewHolder extends RowPresenter.ViewHolder
             implements HeroPreviewController.Listener {
         private final FrameLayout mWrapper;
@@ -306,14 +385,28 @@ public class HeroSpotlightPresenter extends RowPresenter {
         private final LinearLayout mDotsContainer;
 
         private final HeroPreviewController mPreviewController;
+        private final Handler mMainHandler = new Handler(Looper.getMainLooper());
         private final EasedHorizontalScrimDrawable mHorizontalScrimDrawable = new EasedHorizontalScrimDrawable();
+        private final int[] mTopScrimColors = new int[]{Color.TRANSPARENT, Color.TRANSPARENT};
+        private final int[] mBottomScrimColors = new int[]{Color.TRANSPARENT, Color.TRANSPARENT, Color.TRANSPARENT};
+        private final GradientDrawable mTopScrimDrawable =
+                new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, mTopScrimColors);
+        private final GradientDrawable mBottomScrimDrawable =
+                new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, mBottomScrimColors);
+        private final CombinedVerticalScrimDrawable mCombinedVerticalScrimDrawable;
         private final LruCache<String, Integer> mToneCache = new LruCache<>(16);
         private final int[] mTempLoc = new int[2];
+        private final Rect mTempVisibleRect = new Rect();
+        private final List<FrameLayout> mDotTracks = new ArrayList<>();
+        private final List<View> mDotFills = new ArrayList<>();
 
         private HeroSpotlightRow mRow;
         private View mActiveDotProgressFill;
         private ImageView mPrevArrowView;
         private ImageView mNextArrowView;
+        private GradientDrawable mDotsContainerBg;
+        private int mRenderedDotCount = -1;
+        private int mLastActiveDotIndex = -1;
         private final boolean mTvRedesign;
         private int mActiveDotWidthPx;
         private int mLastCardWidth = -1;
@@ -324,6 +417,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
         private boolean mIsTouchInteracting;
         private boolean mIsRecyclerDragging;
         private boolean mScrollListenerAttached;
+        private boolean mHostDrivesScroll;
         private boolean mSwipedHorizontal;
         private boolean mGeometryUpdatePosted;
         private boolean mGeometryMeasured;
@@ -336,7 +430,13 @@ public class HeroSpotlightPresenter extends RowPresenter {
         private int mFallbackTone;
         private int mOutlineColor;
         private int mHairlineColor;
+        private int mPrimaryColor;
+        private int mOnSurfaceColor;
+        private int mDotInactiveColor;
+        private int mDotActiveTrackColor;
+        private int mDotsScrimBg;
         private float mCornerRadius;
+        private float mPillRadius;
         private int mFocusStrokePx;
         private int mHairlineStrokePx;
         private float mFocusedScale = 1f;
@@ -415,6 +515,20 @@ public class HeroSpotlightPresenter extends RowPresenter {
 
             mPreviewController = new HeroPreviewController(itemView.getContext(), mPlayerView, this);
             mScrimHorizontal.setBackground(mHorizontalScrimDrawable);
+            if (mScrimTop != null) {
+                mCombinedVerticalScrimDrawable = null;
+                mScrimTop.setBackground(mTopScrimDrawable);
+                if (mScrimVertical != null) {
+                    mScrimVertical.setBackground(mBottomScrimDrawable);
+                }
+            } else {
+                int initialTopScrimPx = Math.round(44f * itemView.getResources().getDisplayMetrics().density);
+                mCombinedVerticalScrimDrawable = new CombinedVerticalScrimDrawable(
+                        mTopScrimDrawable, mBottomScrimDrawable, initialTopScrimPx);
+                if (mScrimVertical != null) {
+                    mScrimVertical.setBackground(mCombinedVerticalScrimDrawable);
+                }
+            }
 
             applyThemeTokens();
             mTargetTone = mFallbackTone;
@@ -514,7 +628,9 @@ public class HeroSpotlightPresenter extends RowPresenter {
                 int w = right - left;
                 int h = bottom - top;
                 adaptResponsiveLayout(w, h);
-                updateViewportVisibility();
+                if (left != oldLeft || top != oldTop || right != oldRight || bottom != oldBottom) {
+                    updateViewportVisibility();
+                }
             });
 
             mWrapper.addOnLayoutChangeListener(mWrapperLayoutListener);
@@ -554,11 +670,16 @@ public class HeroSpotlightPresenter extends RowPresenter {
             mFallbackTone = mScreenBg;
             mOutlineColor = ViewUtil.getThemeColor(ctx, R.attr.m3Outline, R.color.m3_grey_outline);
             mHairlineColor = ViewUtil.getThemeColor(ctx, R.attr.m3OutlineVariant, R.color.m3_grey_outline_variant);
-            int onSurface = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurface, R.color.m3_on_surface);
+            mPrimaryColor = ViewUtil.getThemeColor(ctx, R.attr.m3Primary, R.color.m3_grey_primary);
+            mOnSurfaceColor = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurface, R.color.m3_on_surface);
             int onSurfaceVariant = ViewUtil.getTvOnSurfaceVariantColor(ctx);
+            mDotInactiveColor = ColorUtils.setAlphaComponent(onSurfaceVariant, mTvRedesign ? 170 : 115);
+            mDotActiveTrackColor = ColorUtils.setAlphaComponent(mPrimaryColor, 90);
+            mDotsScrimBg = ContextCompat.getColor(ctx, R.color.m3_scrim_mid);
 
             mCornerRadius = ctx.getResources().getDimension(
                     mTvRedesign ? R.dimen.m3_hero_corner_radius : R.dimen.lb_rounded_rect_corner_radius);
+            mPillRadius = ctx.getResources().getDimension(R.dimen.m3_pill_corner_radius);
             mFocusStrokePx = ViewUtil.getTvFocusStrokePx(ctx);
             mHairlineStrokePx = ctx.getResources().getDimensionPixelSize(R.dimen.m3_hairline_stroke_width);
 
@@ -576,8 +697,8 @@ public class HeroSpotlightPresenter extends RowPresenter {
 
             ViewUtil.applyRoundedOutline(mCard, mCornerRadius);
 
-            mTitle.setTextColor(onSurface);
-            mChannel.setTextColor(ColorUtils.setAlphaComponent(onSurface, 232));
+            mTitle.setTextColor(mOnSurfaceColor);
+            mChannel.setTextColor(ColorUtils.setAlphaComponent(mOnSurfaceColor, 232));
             mStats.setTextColor(onSurfaceVariant);
         }
 
@@ -852,7 +973,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
         }
 
         private void attachScrollObserver() {
-            if (!mScrollListenerAttached && mCard.getViewTreeObserver().isAlive()) {
+            if (!mHostDrivesScroll && !mScrollListenerAttached && mCard.getViewTreeObserver().isAlive()) {
                 mCard.getViewTreeObserver().addOnScrollChangedListener(mScrollChangedListener);
                 mScrollListenerAttached = true;
             }
@@ -863,6 +984,14 @@ public class HeroSpotlightPresenter extends RowPresenter {
                 mCard.getViewTreeObserver().removeOnScrollChangedListener(mScrollChangedListener);
             }
             mScrollListenerAttached = false;
+        }
+
+        void onHostScrollChanged() {
+            if (!mHostDrivesScroll) {
+                mHostDrivesScroll = true;
+                detachScrollObserver();
+            }
+            updateViewportVisibility();
         }
 
         private void adaptResponsiveLayout(int cardWidth, int cardHeight) {
@@ -908,10 +1037,14 @@ public class HeroSpotlightPresenter extends RowPresenter {
                     ? mBaselineCardHeightPx : Math.round(256f * density);
             int topScrimTarget = Math.round(
                     Math.min(72f * density, (44f * density) * ((float) cardHeight / baselineCardHeightPx)));
-            ViewGroup.LayoutParams topScrimLp = mScrimTop.getLayoutParams();
-            if (topScrimLp != null && topScrimLp.height != topScrimTarget) {
-                topScrimLp.height = topScrimTarget;
-                mScrimTop.setLayoutParams(topScrimLp);
+            if (mScrimTop != null) {
+                ViewGroup.LayoutParams topScrimLp = mScrimTop.getLayoutParams();
+                if (topScrimLp != null && topScrimLp.height != topScrimTarget) {
+                    topScrimLp.height = topScrimTarget;
+                    mScrimTop.setLayoutParams(topScrimLp);
+                }
+            } else if (mCombinedVerticalScrimDrawable != null) {
+                mCombinedVerticalScrimDrawable.setTopScrimHeight(topScrimTarget);
             }
 
             boolean isRtl = ViewCompat.getLayoutDirection(mCard) == ViewCompat.LAYOUT_DIRECTION_RTL;
@@ -957,22 +1090,18 @@ public class HeroSpotlightPresenter extends RowPresenter {
             boolean isRtl = ViewCompat.getLayoutDirection(mCard) == ViewCompat.LAYOUT_DIRECTION_RTL;
             mHorizontalScrimDrawable.setScrimParams(tone, mMediaStartFraction, isRtl);
 
-            GradientDrawable topScrim = new GradientDrawable(
-                    GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[]{
-                            ColorUtils.setAlphaComponent(tone, TOP_SCRIM_MAX_ALPHA),
-                            Color.TRANSPARENT
-                    });
-            mScrimTop.setBackground(topScrim);
+            mTopScrimColors[0] = ColorUtils.setAlphaComponent(tone, TOP_SCRIM_MAX_ALPHA);
+            mTopScrimColors[1] = Color.TRANSPARENT;
+            mTopScrimDrawable.setColors(mTopScrimColors);
 
-            GradientDrawable vertScrim = new GradientDrawable(
-                    GradientDrawable.Orientation.BOTTOM_TOP,
-                    new int[]{
-                            ColorUtils.setAlphaComponent(tone, BOTTOM_SCRIM_END_ALPHA),
-                            ColorUtils.setAlphaComponent(tone, BOTTOM_SCRIM_MID_ALPHA),
-                            Color.TRANSPARENT
-                    });
-            mScrimVertical.setBackground(vertScrim);
+            mBottomScrimColors[0] = ColorUtils.setAlphaComponent(tone, BOTTOM_SCRIM_END_ALPHA);
+            mBottomScrimColors[1] = ColorUtils.setAlphaComponent(tone, BOTTOM_SCRIM_MID_ALPHA);
+            mBottomScrimColors[2] = Color.TRANSPARENT;
+            mBottomScrimDrawable.setColors(mBottomScrimColors);
+
+            if (mCombinedVerticalScrimDrawable != null) {
+                mCombinedVerticalScrimDrawable.invalidateSelf();
+            }
         }
 
         private void cancelToneAnimation() {
@@ -987,8 +1116,8 @@ public class HeroSpotlightPresenter extends RowPresenter {
             if (ViewCompat.isAttachedToWindow(mCard)) {
                 attachScrollObserver();
             }
-            renderCurrentSlide(false);
             updateViewportVisibility();
+            renderCurrentSlide(false);
         }
 
         void refreshPlaylist() {
@@ -1012,6 +1141,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
             detachTitleBarObserver();
             mCard.removeCallbacks(mGeometryUpdateRunnable);
             mMediaContainer.removeCallbacks(mMediaWidthRunnable);
+            mMainHandler.removeCallbacksAndMessages(null);
             mGeometryUpdatePosted = false;
             mGeometryMeasured = false;
             mGeometryRetryCount = 0;
@@ -1031,6 +1161,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
 
         void onHostStop() {
             cancelToneAnimation();
+            mMainHandler.removeCallbacksAndMessages(null);
             mPreviewController.release();
         }
 
@@ -1039,6 +1170,7 @@ public class HeroSpotlightPresenter extends RowPresenter {
             detachTitleBarObserver();
             mCard.removeCallbacks(mGeometryUpdateRunnable);
             mMediaContainer.removeCallbacks(mMediaWidthRunnable);
+            mMainHandler.removeCallbacksAndMessages(null);
             mGeometryUpdatePosted = false;
             mGeometryMeasured = false;
             mGeometryRetryCount = 0;
@@ -1081,11 +1213,10 @@ public class HeroSpotlightPresenter extends RowPresenter {
             if (!ViewCompat.isAttachedToWindow(mCard) || mCard.getVisibility() != View.VISIBLE || mCard.getHeight() <= 0) {
                 return false;
             }
-            Rect visibleRect = new Rect();
-            if (!mCard.getGlobalVisibleRect(visibleRect)) {
+            if (!mCard.getGlobalVisibleRect(mTempVisibleRect)) {
                 return false;
             }
-            return visibleRect.height() >= mCard.getHeight() * 0.25f;
+            return mTempVisibleRect.height() >= mCard.getHeight() * 0.25f;
         }
 
         private void triggerWatch() {
@@ -1208,13 +1339,39 @@ public class HeroSpotlightPresenter extends RowPresenter {
                                     return false;
                                 }
                                 if (cachedTone == null) {
-                                    int derived = (resource instanceof BitmapDrawable)
-                                            ? extractMutedBannerTone(((BitmapDrawable) resource).getBitmap(), mScreenBg, mFallbackTone, isRtl)
-                                            : mFallbackTone;
-                                    if (!TextUtils.isEmpty(cacheKey)) {
-                                        mToneCache.put(cacheKey, derived);
+                                    if (resource instanceof BitmapDrawable) {
+                                        final Bitmap bitmap = ((BitmapDrawable) resource).getBitmap();
+                                        if (bitmap != null && !bitmap.isRecycled()) {
+                                            final WeakReference<HeroViewHolder> holderRef =
+                                                    new WeakReference<>(HeroViewHolder.this);
+                                            final int screenBg = mScreenBg;
+                                            final int fallbackTone = mFallbackTone;
+                                            sToneExecutor.execute(() -> {
+                                                int derived = extractMutedBannerTone(
+                                                        bitmap, screenBg, fallbackTone, isRtl);
+                                                HeroViewHolder vh = holderRef.get();
+                                                if (vh == null) {
+                                                    return;
+                                                }
+                                                vh.mMainHandler.post(() -> {
+                                                    HeroViewHolder mainVh = holderRef.get();
+                                                    if (mainVh == null
+                                                            || mainVh.mRow == null
+                                                            || !TextUtils.equals(cacheKey, mainVh.mActiveImageKey)) {
+                                                        return;
+                                                    }
+                                                    if (!TextUtils.isEmpty(cacheKey)) {
+                                                        mainVh.mToneCache.put(cacheKey, derived);
+                                                    }
+                                                    mainVh.animateToBannerTone(derived);
+                                                });
+                                            });
+                                        } else {
+                                            animateToBannerTone(mFallbackTone);
+                                        }
+                                    } else {
+                                        animateToBannerTone(mFallbackTone);
                                     }
-                                    animateToBannerTone(derived);
                                 }
                                 return false;
                             }
@@ -1285,33 +1442,40 @@ public class HeroSpotlightPresenter extends RowPresenter {
             long allCount = 0;
 
             float[] hsl = new float[3];
-            int stepX = Math.max(1, stripWidth / 8);
-            int stepY = Math.max(1, height / 12);
+            int stepX = Math.max(2, stripWidth / 6);
+            int stepY = Math.max(2, height / 8);
 
-            for (int y = 0; y < height; y += stepY) {
-                for (int x = startX; x < endX; x += stepX) {
-                    int px = bitmap.getPixel(x, y);
-                    if (Color.alpha(px) < 128) {
-                        continue;
+            try {
+                for (int y = 0; y < height; y += stepY) {
+                    if (bitmap.isRecycled()) {
+                        return fallbackTone;
                     }
-                    int r = Color.red(px);
-                    int g = Color.green(px);
-                    int b = Color.blue(px);
-                    allSumR += r;
-                    allSumG += g;
-                    allSumB += b;
-                    allCount++;
+                    for (int x = startX; x < endX; x += stepX) {
+                        int px = bitmap.getPixel(x, y);
+                        if (Color.alpha(px) < 128) {
+                            continue;
+                        }
+                        int r = Color.red(px);
+                        int g = Color.green(px);
+                        int b = Color.blue(px);
+                        allSumR += r;
+                        allSumG += g;
+                        allSumB += b;
+                        allCount++;
 
-                    ColorUtils.colorToHSL(px, hsl);
-                    // Prefer dark/muted edge mid-tones and avoid neon highlights
-                    if (hsl[1] >= 0.08f && hsl[2] >= 0.05f && hsl[2] <= 0.72f) {
-                        int weight = Math.max(1, Math.round((1f - hsl[2]) * 10f));
-                        mutedSumR += (long) r * weight;
-                        mutedSumG += (long) g * weight;
-                        mutedSumB += (long) b * weight;
-                        mutedWeight += weight;
+                        ColorUtils.colorToHSL(px, hsl);
+                        // Prefer dark/muted edge mid-tones and avoid neon highlights
+                        if (hsl[1] >= 0.08f && hsl[2] >= 0.05f && hsl[2] <= 0.72f) {
+                            int weight = Math.max(1, Math.round((1f - hsl[2]) * 10f));
+                            mutedSumR += (long) r * weight;
+                            mutedSumG += (long) g * weight;
+                            mutedSumB += (long) b * weight;
+                            mutedWeight += weight;
+                        }
                     }
                 }
+            } catch (RuntimeException ignored) {
+                return fallbackTone;
             }
 
             int baseColor;
@@ -1341,14 +1505,19 @@ public class HeroSpotlightPresenter extends RowPresenter {
             if (!mTvRedesign || mDotsContainer == null) {
                 return;
             }
-            Context ctx = mDotsContainer.getContext();
-            int scrimBg = ContextCompat.getColor(ctx, R.color.m3_scrim_mid);
             int strokeColor = focused
                     ? ColorUtils.setAlphaComponent(mOutlineColor, 160)
                     : ColorUtils.setAlphaComponent(mHairlineColor, 140);
-            float pillRadius = ctx.getResources().getDimension(R.dimen.m3_pill_corner_radius);
-            mDotsContainer.setBackground(
-                    ViewUtil.createRoundedDrawable(scrimBg, strokeColor, mHairlineStrokePx, pillRadius));
+            if (mDotsContainerBg == null) {
+                mDotsContainerBg = ViewUtil.createRoundedDrawable(
+                        mDotsScrimBg, strokeColor, mHairlineStrokePx, mPillRadius);
+                mDotsContainer.setBackground(mDotsContainerBg);
+            } else {
+                mDotsContainerBg.setStroke(mHairlineStrokePx, strokeColor);
+                if (mDotsContainer.getBackground() != mDotsContainerBg) {
+                    mDotsContainer.setBackground(mDotsContainerBg);
+                }
+            }
         }
 
         private void updateSlideArrowVisibility(boolean focused) {
@@ -1368,15 +1537,20 @@ public class HeroSpotlightPresenter extends RowPresenter {
         }
 
         private void renderDots(int count, int activeIndex) {
-            mDotsContainer.removeAllViews();
-            mActiveDotProgressFill = null;
-            mPrevArrowView = null;
-            mNextArrowView = null;
-            mActiveDotWidthPx = 0;
             if (count <= 1) {
+                mDotsContainer.removeAllViews();
+                mDotTracks.clear();
+                mDotFills.clear();
+                mActiveDotProgressFill = null;
+                mPrevArrowView = null;
+                mNextArrowView = null;
+                mActiveDotWidthPx = 0;
+                mRenderedDotCount = count;
+                mLastActiveDotIndex = -1;
                 mDotsContainer.setVisibility(View.GONE);
                 return;
             }
+
             mDotsContainer.setVisibility(View.VISIBLE);
             if (mTvRedesign) {
                 updateDotsContainerAppearance(mCard.hasFocus());
@@ -1386,87 +1560,115 @@ public class HeroSpotlightPresenter extends RowPresenter {
 
             Context ctx = mDotsContainer.getContext();
             float density = ctx.getResources().getDisplayMetrics().density;
-            int activeColor = ViewUtil.getThemeColor(ctx, R.attr.m3Primary, R.color.m3_grey_primary);
-            int inactiveColor = ColorUtils.setAlphaComponent(
-                    ViewUtil.getTvOnSurfaceVariantColor(ctx), mTvRedesign ? 170 : 115);
-            int activeTrackColor = ColorUtils.setAlphaComponent(activeColor, 90);
-            float pillRadius = ctx.getResources().getDimension(R.dimen.m3_pill_corner_radius);
             boolean isRtl = ViewCompat.getLayoutDirection(mDotsContainer) == ViewCompat.LAYOUT_DIRECTION_RTL;
+            int activeW = Math.round(26 * density);
+            int inactiveW = Math.round(7 * density);
+            int dotH = Math.round(7 * density);
 
-            if (mTvRedesign) {
-                int arrowTint = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurface, R.color.m3_on_surface);
-                int arrowSizePx = Math.round(14 * density);
-                int arrowGapPx = Math.round(6 * density);
+            if (count != mRenderedDotCount || mDotTracks.size() != count) {
+                mDotsContainer.removeAllViews();
+                mDotTracks.clear();
+                mDotFills.clear();
+                mActiveDotProgressFill = null;
+                mPrevArrowView = null;
+                mNextArrowView = null;
+                mRenderedDotCount = count;
+                mLastActiveDotIndex = -1;
 
-                mPrevArrowView = createSlideArrow(ctx, arrowSizePx, arrowTint, isRtl ? 0f : 180f, v -> {
-                    if (mRow != null && mRow.getSelectedIndex() > 0) {
-                        advanceSlide(-1, true);
-                    }
-                });
-                LinearLayout.LayoutParams prevLp = new LinearLayout.LayoutParams(arrowSizePx, arrowSizePx);
-                prevLp.setMarginEnd(arrowGapPx);
-                mDotsContainer.addView(mPrevArrowView, prevLp);
-            }
+                if (mTvRedesign) {
+                    int arrowSizePx = Math.round(14 * density);
+                    int arrowGapPx = Math.round(6 * density);
 
-            for (int i = 0; i < count; i++) {
-                final int idx = i;
-                boolean active = i == activeIndex;
-                int w = Math.round((active ? 26 : 7) * density);
-                int h = Math.round(7 * density);
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, h);
-                if (i > 0) {
-                    lp.setMarginStart(Math.round(6 * density));
+                    mPrevArrowView = createSlideArrow(ctx, arrowSizePx, mOnSurfaceColor, isRtl ? 0f : 180f, v -> {
+                        if (mRow != null && mRow.getSelectedIndex() > 0) {
+                            advanceSlide(-1, true);
+                        }
+                    });
+                    LinearLayout.LayoutParams prevLp = new LinearLayout.LayoutParams(arrowSizePx, arrowSizePx);
+                    prevLp.setMarginEnd(arrowGapPx);
+                    mDotsContainer.addView(mPrevArrowView, prevLp);
                 }
 
-                View dotView;
-                if (active) {
+                for (int i = 0; i < count; i++) {
+                    final int idx = i;
                     FrameLayout pillTrack = new FrameLayout(ctx);
-                    pillTrack.setBackground(ViewUtil.createRoundedDrawable(activeTrackColor, 0, 0, pillRadius));
-                    ViewUtil.applyRoundedOutline(pillTrack, pillRadius);
+                    pillTrack.setBackground(ViewUtil.createRoundedDrawable(mDotInactiveColor, 0, 0, mPillRadius));
+                    ViewUtil.applyRoundedOutline(pillTrack, mPillRadius);
+                    pillTrack.setFocusable(false);
+                    pillTrack.setContentDescription(ctx.getString(R.string.hero_page_indicator, idx + 1, count));
+                    pillTrack.setOnClickListener(v -> {
+                        if (mRow != null) {
+                            mRow.setSelectedIndex(idx);
+                            renderCurrentSlide(true);
+                            if (mRow.getListener() != null && mRow.getCurrentVideo() != null) {
+                                mRow.getListener().onVideoHighlighted(mRow.getCurrentVideo());
+                            }
+                        }
+                    });
 
                     View fill = new View(ctx);
-                    fill.setBackground(ViewUtil.createRoundedDrawable(activeColor, 0, 0, pillRadius));
-                    fill.setPivotX(isRtl ? w : 0f);
-                    fill.setScaleX(0f);
+                    fill.setBackground(ViewUtil.createRoundedDrawable(mPrimaryColor, 0, 0, mPillRadius));
+                    fill.setVisibility(View.GONE);
                     pillTrack.addView(fill, new FrameLayout.LayoutParams(
                             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
-                    mActiveDotProgressFill = fill;
-                    mActiveDotWidthPx = w;
-                    dotView = pillTrack;
-                } else {
-                    View dot = new View(ctx);
-                    dot.setBackground(ViewUtil.createRoundedDrawable(inactiveColor, 0, 0, pillRadius));
-                    dotView = dot;
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(inactiveW, dotH);
+                    if (i > 0) {
+                        lp.setMarginStart(Math.round(6 * density));
+                    }
+                    mDotsContainer.addView(pillTrack, lp);
+                    mDotTracks.add(pillTrack);
+                    mDotFills.add(fill);
                 }
 
-                dotView.setFocusable(false);
-                dotView.setContentDescription(ctx.getString(R.string.hero_page_indicator, idx + 1, count));
-                dotView.setOnClickListener(v -> {
-                    if (mRow != null) {
-                        mRow.setSelectedIndex(idx);
-                        renderCurrentSlide(true);
-                        if (mRow.getListener() != null && mRow.getCurrentVideo() != null) {
-                            mRow.getListener().onVideoHighlighted(mRow.getCurrentVideo());
-                        }
-                    }
-                });
-                mDotsContainer.addView(dotView, lp);
+                if (mTvRedesign) {
+                    int arrowSizePx = Math.round(14 * density);
+                    int arrowGapPx = Math.round(6 * density);
+
+                    mNextArrowView = createSlideArrow(
+                            ctx, arrowSizePx, mOnSurfaceColor, isRtl ? 180f : 0f, v -> advanceSlide(1, true));
+                    LinearLayout.LayoutParams nextLp = new LinearLayout.LayoutParams(arrowSizePx, arrowSizePx);
+                    nextLp.setMarginStart(arrowGapPx);
+                    mDotsContainer.addView(mNextArrowView, nextLp);
+                }
+            }
+
+            boolean activeChanged = mLastActiveDotIndex != activeIndex;
+            mLastActiveDotIndex = activeIndex;
+            mActiveDotProgressFill = null;
+            mActiveDotWidthPx = activeW;
+
+            for (int i = 0; i < count; i++) {
+                boolean active = i == activeIndex;
+                FrameLayout track = mDotTracks.get(i);
+                View fill = mDotFills.get(i);
+                int targetW = active ? activeW : inactiveW;
+
+                ViewGroup.LayoutParams rawLp = track.getLayoutParams();
+                if (rawLp instanceof LinearLayout.LayoutParams && rawLp.width != targetW) {
+                    rawLp.width = targetW;
+                    track.setLayoutParams(rawLp);
+                }
+                Drawable trackBg = track.getBackground();
+                if (trackBg instanceof GradientDrawable) {
+                    ((GradientDrawable) trackBg).setColor(active ? mDotActiveTrackColor : mDotInactiveColor);
+                }
+
                 if (active) {
-                    M3Motion.animateFadeIn(dotView, M3Motion.DURATION_FAST_MS);
+                    fill.setVisibility(View.VISIBLE);
+                    fill.setPivotX(isRtl ? targetW : 0f);
+                    fill.setScaleX(0f);
+                    mActiveDotProgressFill = fill;
+                    if (activeChanged) {
+                        M3Motion.animateFadeIn(track, M3Motion.DURATION_FAST_MS);
+                    }
+                } else {
+                    fill.setVisibility(View.GONE);
+                    fill.setScaleX(0f);
                 }
             }
 
             if (mTvRedesign) {
-                int arrowTint = ViewUtil.getThemeColor(ctx, R.attr.m3OnSurface, R.color.m3_on_surface);
-                int arrowSizePx = Math.round(14 * density);
-                int arrowGapPx = Math.round(6 * density);
-
-                mNextArrowView = createSlideArrow(ctx, arrowSizePx, arrowTint, isRtl ? 180f : 0f, v -> advanceSlide(1, true));
-                LinearLayout.LayoutParams nextLp = new LinearLayout.LayoutParams(arrowSizePx, arrowSizePx);
-                nextLp.setMarginStart(arrowGapPx);
-                mDotsContainer.addView(mNextArrowView, nextLp);
-
                 updateSlideArrowVisibility(mCard.hasFocus());
             }
         }
