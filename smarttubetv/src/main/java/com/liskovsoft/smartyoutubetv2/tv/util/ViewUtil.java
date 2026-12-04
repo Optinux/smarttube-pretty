@@ -14,6 +14,7 @@ import android.graphics.drawable.StateListDrawable;
 import android.os.Build.VERSION;
 import android.text.Layout;
 import android.text.TextUtils.TruncateAt;
+import android.util.SparseArray;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -187,10 +188,30 @@ public class ViewUtil {
         return true;
     }
 
+    private static final RequestOptions GLIDE_STATIC_OPTIONS = new RequestOptions()
+            .diskCacheStrategy(VERSION.SDK_INT > 21 ? DiskCacheStrategy.AUTOMATIC : DiskCacheStrategy.NONE)
+            .skipMemoryCache(false)
+            .autoClone();
+
+    private static final RequestOptions GLIDE_ANIMATED_OPTIONS = new RequestOptions()
+            .diskCacheStrategy(DiskCacheStrategy.NONE) // ensure start animation from beginning
+            .skipMemoryCache(true) // ensure start animation from beginning
+            .autoClone();
+
+    private static final DrawableTransitionOptions NO_TRANSITION = new DrawableTransitionOptions();
+    private static final DrawableTransitionOptions FAST_CROSSFADE_TRANSITION =
+            DrawableTransitionOptions.withCrossFade((int) M3Motion.DURATION_FAST_MS);
+
     public static RequestOptions glideOptions() {
-        return new RequestOptions()
-                .diskCacheStrategy(DiskCacheStrategy.NONE) // ensure start animation from beginning
-                .skipMemoryCache(true); // ensure start animation from beginning
+        return GLIDE_STATIC_OPTIONS;
+    }
+
+    public static RequestOptions glideStaticOptions() {
+        return GLIDE_STATIC_OPTIONS;
+    }
+
+    public static RequestOptions glideAnimatedOptions() {
+        return GLIDE_ANIMATED_OPTIONS;
     }
 
     public static DrawableTransitionOptions glideCrossFade(Context context) {
@@ -199,7 +220,10 @@ public class ViewUtil {
 
     public static DrawableTransitionOptions glideCrossFade(Context context, long durationMs) {
         if (!M3Motion.areAnimationsEnabled(context) || durationMs <= 0) {
-            return new DrawableTransitionOptions();
+            return NO_TRANSITION;
+        }
+        if (durationMs == M3Motion.DURATION_FAST_MS) {
+            return FAST_CROSSFADE_TRANSITION;
         }
         return DrawableTransitionOptions.withCrossFade((int) durationMs);
     }
@@ -512,13 +536,7 @@ public class ViewUtil {
             return;
         }
         if (VERSION.SDK_INT >= 21) {
-            view.setOutlineProvider(new ViewOutlineProvider() {
-                @Override
-                public void getOutline(View v, Outline outline) {
-                    outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), cornerRadiusPx);
-                }
-            });
-            view.setClipToOutline(true);
+            OutlineCompat.applyRoundedOutline(view, cornerRadiusPx);
             return;
         }
 
@@ -531,32 +549,33 @@ public class ViewUtil {
         }
     }
 
-    /**
-     * Applies a rounded surface drawable on pre-API-21 platforms when outline clipping is unavailable.
-     */
-    public static void applyRoundedBackgroundFallback(
-            View view, int fillColor, int strokeColor, int strokeWidthPx, float cornerRadiusPx) {
-        if (view == null) {
-            return;
-        }
-        if (VERSION.SDK_INT < 21 || !(view.getBackground() instanceof GradientDrawable)) {
-            view.setBackground(createRoundedDrawable(fillColor, strokeColor, strokeWidthPx, cornerRadiusPx));
-        }
-    }
+    private static final class OutlineCompat {
+        private static final int MAX_CACHE_SIZE = 32;
+        private static final SparseArray<ViewOutlineProvider> CACHE = new SparseArray<>(16);
 
-    /**
-     * Updates a FrameLayout-based card's M3 Expressive focus ring foreground.
-     */
-    public static void updateCardFocusForeground(FrameLayout cardView, boolean focused, int outlineColor, int hairlineColor, int focusStrokePx, int hairlineStrokePx, float cornerRadiusPx) {
-        if (cardView == null) {
-            return;
-        }
-        if (focused) {
-            cardView.setForeground(createRoundedDrawable(Color.TRANSPARENT, outlineColor, focusStrokePx, cornerRadiusPx));
-        } else if (hairlineStrokePx > 0) {
-            cardView.setForeground(createRoundedDrawable(Color.TRANSPARENT, hairlineColor, hairlineStrokePx, cornerRadiusPx));
-        } else {
-            cardView.setForeground(null);
+        static void applyRoundedOutline(View view, final float cornerRadiusPx) {
+            int key = Float.floatToIntBits(cornerRadiusPx);
+            ViewOutlineProvider provider;
+            synchronized (CACHE) {
+                provider = CACHE.get(key);
+                if (provider == null) {
+                    provider = new ViewOutlineProvider() {
+                        @Override
+                        public void getOutline(View v, Outline outline) {
+                            outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), cornerRadiusPx);
+                        }
+                    };
+                    if (CACHE.size() < MAX_CACHE_SIZE) {
+                        CACHE.put(key, provider);
+                    }
+                }
+            }
+            if (view.getOutlineProvider() != provider) {
+                view.setOutlineProvider(provider);
+            }
+            if (!view.getClipToOutline()) {
+                view.setClipToOutline(true);
+            }
         }
     }
 

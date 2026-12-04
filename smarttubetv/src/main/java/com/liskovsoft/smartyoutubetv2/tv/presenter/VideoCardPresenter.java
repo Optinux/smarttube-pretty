@@ -2,11 +2,9 @@ package com.liskovsoft.smartyoutubetv2.tv.presenter;
 
 import android.app.Activity;
 import android.content.Context;
-import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
 import android.os.Build.VERSION;
 import android.util.Pair;
-import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 import androidx.annotation.Nullable;
@@ -51,10 +49,12 @@ public class VideoCardPresenter extends LongClickPresenter {
     private int mThumbQuality;
     private int mWidth;
     private int mHeight;
+    private boolean mTvRedesign;
 
     @Override
     public ViewHolder onCreateViewHolder(ViewGroup parent) {
         Context context = parent.getContext();
+        mTvRedesign = ViewUtil.isTvRedesignEnabled(context);
 
         mDefaultBackgroundColor =
                 ViewUtil.getThemeColor(context, R.attr.m3SurfaceContainer, R.color.m3_grey_surface_container);
@@ -67,7 +67,7 @@ public class VideoCardPresenter extends LongClickPresenter {
         mSelectedTextColor =
                 ViewUtil.getThemeColor(context, R.attr.m3OnSecondaryContainer, R.color.card_selected_text_grey);
         mSelectedSubtitleColor =
-                ColorUtils.setAlphaComponent(mSelectedTextColor, ViewUtil.isTvRedesignEnabled(context) ? 220 : 205);
+                ColorUtils.setAlphaComponent(mSelectedTextColor, mTvRedesign ? 220 : 205);
         mOutlineColor =
                 ViewUtil.getThemeColor(context, R.attr.m3Outline, R.color.m3_grey_outline);
         mHairlineColor =
@@ -104,6 +104,7 @@ public class VideoCardPresenter extends LongClickPresenter {
         cardView.enableBadge(isBadgeEnabled());
         cardView.enableTitle(isTitleEnabled());
         cardView.enableContent(isContentEnabled());
+        cardView.setInfoAreaBackground(null);
         ViewUtil.applyRoundedOutline(cardView, mCornerRadius);
         updateCardBackgroundColor(cardView, false);
         return new ViewHolder(cardView);
@@ -122,11 +123,10 @@ public class VideoCardPresenter extends LongClickPresenter {
         int fromSubtitle = selected ? mDefaultSubtitleColor : mSelectedSubtitleColor;
         int toSubtitle = selected ? mSelectedSubtitleColor : mDefaultSubtitleColor;
 
-        View infoField = view.findViewById(R.id.info_field);
-        TextView titleText = view.findViewById(R.id.title_text);
-        TextView contentText = view.findViewById(R.id.content_text);
+        TextView titleText = view.getTitleView();
+        TextView contentText = view.getContentView();
 
-        M3Motion.applyTvFocusElevation(view, selected);
+        M3Motion.applyTvFocusElevation(view, selected, mTvRedesign);
         M3Motion.applyCardFocusTransition(
                 view,
                 selected,
@@ -138,9 +138,6 @@ public class VideoCardPresenter extends LongClickPresenter {
                 toStrokePx,
                 mCornerRadius,
                 (fraction, currentFill) -> {
-                    if (infoField != null) {
-                        infoField.setBackgroundColor(currentFill);
-                    }
                     if (titleText != null) {
                         titleText.setTextColor(ColorUtils.blendARGB(fromTitle, toTitle, fraction));
                     }
@@ -192,7 +189,7 @@ public class VideoCardPresenter extends LongClickPresenter {
                 //.asBitmap() // disable animation (webp, gif)
                 .load(ClickbaitRemover.updateThumbnail(video, mThumbQuality))
                 //.placeholder(mDefaultCardImage)
-                .apply(ViewUtil.glideOptions())
+                .apply(ViewUtil.glideStaticOptions())
                 // improve image compression on low end devices
                 .override(mWidth, mHeight)
                 // com.liskovsoft.smartyoutubetv2.tv.util.CacheGlideModule
@@ -205,7 +202,9 @@ public class VideoCardPresenter extends LongClickPresenter {
                     Glide.with(context)
                         .load(video.cardImageUrl) // always working
                         //.placeholder(mDefaultCardImage)
-                        .apply(ViewUtil.glideOptions())
+                        .apply(ViewUtil.glideStaticOptions())
+                        .override(mWidth, mHeight)
+                        .diskCacheStrategy(VERSION.SDK_INT > 21 ? DiskCacheStrategy.ALL : DiskCacheStrategy.NONE)
                         .listener(mErrorListener)
                         .transition(ViewUtil.glideCrossFade(context))
                         .error(R.drawable.card_placeholder) // R.color.lb_grey
@@ -218,7 +217,7 @@ public class VideoCardPresenter extends LongClickPresenter {
         super.onUnbindViewHolder(viewHolder);
 
         ComplexImageCardView cardView = (ComplexImageCardView) viewHolder.view;
-        if (ViewUtil.isTvRedesignEnabled(cardView.getContext())) {
+        if (mTvRedesign) {
             M3Motion.resetOnUnbind(cardView);
         } else {
             M3Motion.cancelFocusAnimations(cardView);
@@ -288,19 +287,6 @@ public class VideoCardPresenter extends LongClickPresenter {
 
         @Override
         public boolean onResourceReady(Drawable resource, Object model, Target<Drawable> target, DataSource dataSource, boolean isFirstResource) {
-            return false;
-        }
-    };
-
-    private final RequestListener<Bitmap> mErrorListener2 = new RequestListener<Bitmap>() {
-        @Override
-        public boolean onLoadFailed(@Nullable GlideException e, Object model, Target<Bitmap> target, boolean isFirstResource) {
-            Log.e(TAG, "Glide load failed: " + e);
-            return false;
-        }
-
-        @Override
-        public boolean onResourceReady(Bitmap resource, Object model, Target<Bitmap> target, DataSource dataSource, boolean isFirstResource) {
             return false;
         }
     };

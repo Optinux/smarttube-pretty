@@ -4,7 +4,6 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.drawable.Drawable;
 import android.util.Pair;
-import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -13,6 +12,7 @@ import android.widget.ImageView;
 import android.widget.TextView;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
+import androidx.leanback.widget.Presenter;
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.DataSource;
 import com.bumptech.glide.load.engine.GlideException;
@@ -44,10 +44,28 @@ public class ChannelCardPresenter extends LongClickPresenter {
     private int mHairlineStrokePx;
     private int mWidth;
     private int mHeight;
+    private boolean mTvRedesign;
+
+    private static class ChannelViewHolder extends Presenter.ViewHolder {
+        final View wrapper;
+        final ImageView imageView;
+        final View newDot;
+        final TextView textView;
+        int boundWidth = -1;
+
+        ChannelViewHolder(View view) {
+            super(view);
+            wrapper = view.findViewById(R.id.channel_card_wrapper);
+            imageView = view.findViewById(R.id.channel_image);
+            newDot = view.findViewById(R.id.channel_new_indicator);
+            textView = view.findViewById(R.id.channel_title);
+        }
+    }
 
     @Override
     public ViewHolder onCreateViewHolder(ViewGroup parent) {
         Context context = parent.getContext();
+        mTvRedesign = ViewUtil.isTvRedesignEnabled(context);
 
         mDefaultBackgroundColor =
                 ViewUtil.getThemeColor(context, R.attr.m3SurfaceContainer, R.color.m3_grey_surface_container);
@@ -79,73 +97,68 @@ public class ChannelCardPresenter extends LongClickPresenter {
         FrameLayout container = (FrameLayout) LayoutInflater.from(context).inflate(R.layout.channel_card, null);
         ViewUtil.applyRoundedOutline(container, mCornerRadius);
 
-        boolean tvRedesign = ViewUtil.isTvRedesignEnabled(context);
+        ChannelViewHolder holder = new ChannelViewHolder(container);
         float density = context.getResources().getDisplayMetrics().density;
 
-        if (tvRedesign) {
-            View wrapper = container.findViewById(R.id.channel_card_wrapper);
-            if (wrapper != null) {
+        if (mTvRedesign) {
+            if (holder.wrapper != null) {
                 int padStart = Math.round(8 * density);
                 int padEnd = Math.round(14 * density);
                 int padV = Math.round(6 * density);
-                wrapper.setPaddingRelative(padStart, padV, padEnd, padV);
+                holder.wrapper.setPaddingRelative(padStart, padV, padEnd, padV);
                 int cardHeight = context.getResources().getDimensionPixelSize(R.dimen.tv_channel_card_height);
-                wrapper.setMinimumHeight(cardHeight);
-                ViewGroup.LayoutParams wrapperLp = wrapper.getLayoutParams();
+                holder.wrapper.setMinimumHeight(cardHeight);
+                ViewGroup.LayoutParams wrapperLp = holder.wrapper.getLayoutParams();
                 if (wrapperLp != null) {
                     wrapperLp.height = cardHeight;
-                    wrapper.setLayoutParams(wrapperLp);
+                    holder.wrapper.setLayoutParams(wrapperLp);
                 }
             }
         }
 
-        ImageView imageView = container.findViewById(R.id.channel_image);
-        if (tvRedesign && imageView != null) {
+        if (mTvRedesign && holder.imageView != null) {
             int avatarSize = Math.round(32 * density);
-            ViewGroup.LayoutParams imgLp = imageView.getLayoutParams();
+            ViewGroup.LayoutParams imgLp = holder.imageView.getLayoutParams();
             if (imgLp != null) {
                 imgLp.width = avatarSize;
                 imgLp.height = avatarSize;
-                imageView.setLayoutParams(imgLp);
+                holder.imageView.setLayoutParams(imgLp);
             }
         }
         float avatarRadius = context.getResources().getDimension(R.dimen.m3_pill_corner_radius);
-        ViewUtil.applyRoundedOutline(imageView, avatarRadius);
+        ViewUtil.applyRoundedOutline(holder.imageView, avatarRadius);
 
-        View newDot = container.findViewById(R.id.channel_new_indicator);
-        if (newDot != null) {
+        if (holder.newDot != null) {
             float dotRadius = context.getResources().getDimension(R.dimen.m3_pill_corner_radius);
-            newDot.setBackground(ViewUtil.createRoundedDrawable(mPrimaryColor, 0, 0, dotRadius));
+            holder.newDot.setBackground(ViewUtil.createRoundedDrawable(mPrimaryColor, 0, 0, dotRadius));
         }
 
-        TextView textView = container.findViewById(R.id.channel_title);
-        if (tvRedesign && textView != null) {
-            textView.setIncludeFontPadding(false);
+        if (mTvRedesign && holder.textView != null) {
+            holder.textView.setIncludeFontPadding(false);
         }
-        updateCardStyle(container, textView, false, false, false);
         M3Motion.attachPressFeedback(container, M3Motion.FOCUS_SCALE_SUBTLE);
 
         boolean autoScrollEnabled = isCardTextAutoScrollEnabled(context);
         if (autoScrollEnabled) {
-            ViewUtil.setTextScrollSpeed(textView, getCardTextScrollSpeed(context));
+            ViewUtil.setTextScrollSpeed(holder.textView, getCardTextScrollSpeed(context));
         }
 
         container.setOnFocusChangeListener((v, hasFocus) -> {
-            boolean hasNew = textView.getTag(R.id.channel_new_content) != null;
-            updateCardStyle(container, textView, hasFocus, hasNew, true);
+            boolean hasNew = holder.textView.getTag(R.id.channel_new_content) != null;
+            updateCardStyle(container, holder.textView, hasFocus, hasNew, true);
 
             if (!autoScrollEnabled) {
                 return;
             }
 
             if (hasFocus) {
-                ViewUtil.enableMarquee(textView);
+                ViewUtil.enableMarquee(holder.textView);
             } else {
-                ViewUtil.disableMarquee(textView);
+                ViewUtil.disableMarquee(holder.textView);
             }
         });
 
-        return new ViewHolder(container);
+        return holder;
     }
 
     private void updateCardStyle(FrameLayout container, TextView textView, boolean hasFocus, boolean hasNew, boolean allowAnimation) {
@@ -186,39 +199,40 @@ public class ChannelCardPresenter extends LongClickPresenter {
 
         Context context = viewHolder.view.getContext();
         Video video = (Video) item;
+        ChannelViewHolder vh = (ChannelViewHolder) viewHolder;
 
-        ViewUtil.setDimensions(viewHolder.view.findViewById(R.id.channel_card_wrapper), mWidth, -1); // don't do auto height
-
-        TextView textView = viewHolder.view.findViewById(R.id.channel_title);
-        textView.setText(video.getTitle());
-
-        // We should setup props each time because object may be reused by the underlying RecyclerView
-        textView.setTag(R.id.channel_new_content, video.hasNewContent ? true : null);
-        updateCardStyle((FrameLayout) viewHolder.view, textView, viewHolder.view.hasFocus(), video.hasNewContent, false);
-
-        View newDot = viewHolder.view.findViewById(R.id.channel_new_indicator);
-        if (newDot != null) {
-            newDot.setVisibility(video.hasNewContent ? View.VISIBLE : View.GONE);
+        if (vh.boundWidth != mWidth) {
+            ViewUtil.setDimensions(vh.wrapper, mWidth, -1); // don't do auto height
+            vh.boundWidth = mWidth;
         }
 
-        ImageView imageView = viewHolder.view.findViewById(R.id.channel_image);
-        imageView.setVisibility(View.VISIBLE);
+        vh.textView.setText(video.getTitle());
+
+        // We should setup props each time because object may be reused by the underlying RecyclerView
+        vh.textView.setTag(R.id.channel_new_content, video.hasNewContent ? true : null);
+        updateCardStyle((FrameLayout) viewHolder.view, vh.textView, viewHolder.view.hasFocus(), video.hasNewContent, false);
+
+        if (vh.newDot != null) {
+            vh.newDot.setVisibility(video.hasNewContent ? View.VISIBLE : View.GONE);
+        }
+
+        vh.imageView.setVisibility(View.VISIBLE);
 
         Glide.with(context)
                 .load(video.cardImageUrl)
-                .apply(ViewUtil.glideOptions())
+                .apply(ViewUtil.glideStaticOptions())
                 .listener(mErrorListener)
                 .transition(ViewUtil.glideCrossFade(context))
                 //.error(R.drawable.card_placeholder) // R.color.lb_grey
-                .into(imageView);
+                .into(vh.imageView);
     }
 
     @Override
     public void onUnbindViewHolder(ViewHolder viewHolder) {
         M3Motion.resetOnUnbind(viewHolder.view);
         // Remove references to images so that the garbage collector can free up memory.
-        ImageView imageView = viewHolder.view.findViewById(R.id.channel_image);
-        imageView.setImageDrawable(null);
+        ChannelViewHolder vh = (ChannelViewHolder) viewHolder;
+        vh.imageView.setImageDrawable(null);
     }
 
     private void updateDimensions(Context context) {
@@ -231,7 +245,7 @@ public class ChannelCardPresenter extends LongClickPresenter {
     protected Pair<Integer, Integer> getCardDimensPx(Context context) {
         return GridFragmentHelper.getCardDimensPx(
                 context, R.dimen.channel_card_width,
-                ViewUtil.isTvRedesignEnabled(context) ? R.dimen.tv_channel_card_height : R.dimen.channel_card_height,
+                mTvRedesign ? R.dimen.tv_channel_card_height : R.dimen.channel_card_height,
                 MainUIData.instance(context).getVideoGridScale(),
                 true);
     }

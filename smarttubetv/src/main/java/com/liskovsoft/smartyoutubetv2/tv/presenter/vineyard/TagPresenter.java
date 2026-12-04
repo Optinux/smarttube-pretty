@@ -65,7 +65,7 @@ public class TagPresenter extends LongClickPresenter {
         TagCardView cardView = new TagCardView(context) {
             @Override
             public void setSelected(boolean selected) {
-                if (!mTvRedesign || selected != isSelected()) {
+                if (selected != isSelected()) {
                     updateCardAppearance(this, selected, mTvRedesign);
                 }
                 super.setSelected(selected);
@@ -105,9 +105,7 @@ public class TagPresenter extends LongClickPresenter {
         }
 
         M3Motion.animateFocusScale(view, selected, M3Motion.FOCUS_SCALE_SUBTLE);
-        if (mTvRedesign) {
-            M3Motion.applyTvFocusElevation(view, selected);
-        }
+        M3Motion.applyTvFocusElevation(view, selected, mTvRedesign);
         M3Motion.applyCardFocusTransition(
                 view,
                 selected,

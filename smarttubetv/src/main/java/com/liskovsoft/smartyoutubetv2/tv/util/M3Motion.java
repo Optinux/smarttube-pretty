@@ -24,6 +24,8 @@ import androidx.core.graphics.ColorUtils;
 import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.util.WeakHashMap;
+
 import com.liskovsoft.sharedutils.motion.MotionSpec;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 
@@ -54,6 +56,8 @@ public final class M3Motion {
     public static final float DIALOG_ENTER_SCALE = MotionSpec.DIALOG_ENTER_SCALE;
     public static final float ELEVATION_REST_DP = MotionSpec.ELEVATION_REST_DP;
     public static final float ELEVATION_FOCUSED_DP = MotionSpec.ELEVATION_FOCUSED_DP;
+
+    private static final WeakHashMap<View, PressFeedbackListener> PRESS_FEEDBACK = new WeakHashMap<>();
 
     private M3Motion() {
     }
@@ -119,6 +123,16 @@ public final class M3Motion {
     }
 
     /**
+     * Animates TV focus elevation when the caller has already cached {@code tvRedesignEnabled}.
+     */
+    public static void applyTvFocusElevation(@Nullable View view, boolean focused, boolean tvRedesignEnabled) {
+        if (view == null || !tvRedesignEnabled) {
+            return;
+        }
+        animateFocusElevation(view, focused, ELEVATION_REST_DP, ELEVATION_FOCUSED_DP);
+    }
+
+    /**
      * Tactile press feedback that briefly scales toward {@link #PRESS_SCALE} without delaying input.
      */
     public static void animatePressScale(@Nullable View view, boolean pressed, float restingScale) {
@@ -141,13 +155,32 @@ public final class M3Motion {
     }
 
     /**
-     * Attaches non-blocking D-pad center/enter and touch press feedback while respecting existing listeners.
+     * Attaches non-blocking D-pad center/enter and touch press feedback without duplicating listeners.
      */
     public static void attachPressFeedback(@Nullable View view, float focusedScale) {
         if (view == null) {
             return;
         }
-        view.setOnTouchListener((v, event) -> {
+        PressFeedbackListener existing = PRESS_FEEDBACK.get(view);
+        if (existing != null) {
+            existing.focusedScale = focusedScale;
+            return;
+        }
+        PressFeedbackListener listener = new PressFeedbackListener(focusedScale);
+        PRESS_FEEDBACK.put(view, listener);
+        view.setOnTouchListener(listener);
+        view.setOnKeyListener(listener);
+    }
+
+    private static final class PressFeedbackListener implements View.OnTouchListener, View.OnKeyListener {
+        float focusedScale;
+
+        PressFeedbackListener(float focusedScale) {
+            this.focusedScale = focusedScale;
+        }
+
+        @Override
+        public boolean onTouch(View v, MotionEvent event) {
             int action = event.getActionMasked();
             float baseScale = v.hasFocus() ? focusedScale : 1.0f;
             if (action == MotionEvent.ACTION_DOWN) {
@@ -156,9 +189,10 @@ public final class M3Motion {
                 animatePressScale(v, false, baseScale);
             }
             return false;
-        });
-        final View.OnKeyListener existingKey = null;
-        view.setOnKeyListener((v, keyCode, event) -> {
+        }
+
+        @Override
+        public boolean onKey(View v, int keyCode, KeyEvent event) {
             if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
                 float baseScale = v.hasFocus() ? focusedScale : 1.0f;
                 if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
@@ -167,8 +201,8 @@ public final class M3Motion {
                     animatePressScale(v, false, baseScale);
                 }
             }
-            return existingKey != null && existingKey.onKey(v, keyCode, event);
-        });
+            return false;
+        }
     }
 
     /**
@@ -504,6 +538,14 @@ public final class M3Motion {
         elevAnim.setDuration(DURATION_FAST_MS);
         elevAnim.setInterpolator(standard());
         elevAnim.addUpdateListener(a -> view.setElevation((float) a.getAnimatedValue()));
+        elevAnim.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (view.getTag(R.id.m3_elevation_animator) == animation) {
+                    view.setTag(R.id.m3_elevation_animator, null);
+                }
+            }
+        });
         view.setTag(R.id.m3_elevation_animator, elevAnim);
         elevAnim.start();
     }
@@ -516,6 +558,10 @@ public final class M3Motion {
             return;
         }
         if (VERSION.SDK_INT >= 21) {
+            ColorStateList current = imageView.getImageTintList();
+            if (current != null && !current.isStateful() && current.getDefaultColor() == color) {
+                return;
+            }
             imageView.setImageTintList(ColorStateList.valueOf(color));
         } else {
             imageView.setColorFilter(color, PorterDuff.Mode.SRC_IN);
@@ -583,12 +629,14 @@ public final class M3Motion {
                 && areAnimationsEnabled(view.getContext());
 
         if (!shouldAnimate) {
-            applySurfaceStep(view, toFillColor, toStrokeColor, toStrokePx, cornerRadiusPx, resolvedRadii);
+            applySurfaceStep(view, toFillColor, toStrokeColor, toStrokePx, cornerRadiusPx, resolvedRadii, true);
             if (frameListener != null) {
                 frameListener.onFraction(1f, toFillColor);
             }
             return;
         }
+
+        prepareSurfaceRadii(view, cornerRadiusPx, resolvedRadii);
 
         ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
         animator.setDuration(DURATION_FAST_MS);
@@ -598,7 +646,7 @@ public final class M3Motion {
             int fill = ColorUtils.blendARGB(fromFillColor, toFillColor, t);
             int strokeColor = ColorUtils.blendARGB(fromStrokeColor, toStrokeColor, t);
             int strokePx = Math.round(fromStrokePx + (toStrokePx - fromStrokePx) * t);
-            applySurfaceStep(view, fill, strokeColor, strokePx, cornerRadiusPx, resolvedRadii);
+            applySurfaceStep(view, fill, strokeColor, strokePx, cornerRadiusPx, resolvedRadii, false);
             if (frameListener != null) {
                 frameListener.onFraction(t, fill);
             }
@@ -607,16 +655,38 @@ public final class M3Motion {
         animator.start();
     }
 
+    private static void prepareSurfaceRadii(
+            View view,
+            float cornerRadiusPx,
+            @Nullable float[] cornerRadiiPx) {
+        if (cornerRadiusPx < 0f && (cornerRadiiPx == null || cornerRadiiPx.length != 8)) {
+            return;
+        }
+        Drawable bg = view.getBackground();
+        if (bg instanceof GradientDrawable) {
+            applyShapeRadii((GradientDrawable) bg, cornerRadiusPx, cornerRadiiPx);
+        }
+        if (view instanceof FrameLayout) {
+            Drawable fg = ((FrameLayout) view).getForeground();
+            if (fg instanceof GradientDrawable) {
+                applyShapeRadii((GradientDrawable) fg, cornerRadiusPx, cornerRadiiPx);
+            }
+        }
+    }
+
     private static void applySurfaceStep(
             View view,
             int fillColor,
             int strokeColor,
             int strokePx,
             float cornerRadiusPx,
-            @Nullable float[] cornerRadiiPx) {
+            @Nullable float[] cornerRadiiPx,
+            boolean updateRadii) {
         GradientDrawable bg = ensureGradientDrawable(view.getBackground(), cornerRadiusPx, cornerRadiiPx);
         bg.setColor(fillColor);
-        applyShapeRadii(bg, cornerRadiusPx, cornerRadiiPx);
+        if (updateRadii) {
+            applyShapeRadii(bg, cornerRadiusPx, cornerRadiiPx);
+        }
         if (view.getBackground() != bg) {
             view.setBackground(bg);
         }
@@ -626,11 +696,15 @@ public final class M3Motion {
             if (strokePx > 0 && Color.alpha(strokeColor) > 0) {
                 GradientDrawable fg = ensureGradientDrawable(fl.getForeground(), cornerRadiusPx, cornerRadiiPx);
                 fg.setColor(Color.TRANSPARENT);
-                applyShapeRadii(fg, cornerRadiusPx, cornerRadiiPx);
+                if (updateRadii) {
+                    applyShapeRadii(fg, cornerRadiusPx, cornerRadiiPx);
+                }
                 fg.setStroke(strokePx, strokeColor);
                 if (fl.getForeground() != fg) {
                     fl.setForeground(fg);
                 }
+            } else if (fl.getForeground() instanceof GradientDrawable) {
+                ((GradientDrawable) fl.getForeground()).setStroke(0, Color.TRANSPARENT);
             } else if (fl.getForeground() != null) {
                 fl.setForeground(null);
             }

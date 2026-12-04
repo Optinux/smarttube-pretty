@@ -24,20 +24,93 @@ import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
  * and smooth M3 focus transitions while preserving Leanback click/focus listeners.
  */
 public class M3GuidedActionsStylist extends GuidedActionsStylist {
+    private static final Typeface TYPEFACE_MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    private static final Typeface TYPEFACE_REGULAR = Typeface.create("sans-serif", Typeface.NORMAL);
+
+    private boolean mThemeResolved;
+    private boolean mTvRedesign;
+    private float mCornerRadius;
+    private int mFocusStrokePx;
+    private int mDefaultBg;
+    private int mFocusedBg;
+    private int mOutline;
+    private int mDefaultTitleColor;
+    private int mFocusedTitleColor;
+    private int mDefaultDescColor;
+    private int mFocusedDescColor;
+    private int mPadH;
+    private int mPadV;
+
+    private void ensureThemeTokens(Context context) {
+        if (mThemeResolved || context == null) {
+            return;
+        }
+        mTvRedesign = ViewUtil.isTvRedesignEnabled(context);
+        float density = context.getResources().getDisplayMetrics().density;
+        mCornerRadius = context.getResources().getDimension(R.dimen.m3_card_corner_radius);
+        mFocusStrokePx = ViewUtil.getTvFocusStrokePx(context);
+        mDefaultBg = ViewUtil.getThemeColor(
+                context, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
+        mFocusedBg = ViewUtil.getThemeColor(
+                context, R.attr.m3PrimaryContainer, R.color.m3_grey_primary_container);
+        mOutline = ViewUtil.getThemeColor(
+                context, R.attr.m3Outline, R.color.m3_grey_outline);
+        mDefaultTitleColor = ViewUtil.getThemeColor(
+                context, R.attr.m3OnSurface, R.color.m3_on_surface);
+        mFocusedTitleColor = ViewUtil.getThemeColor(
+                context, R.attr.m3OnPrimaryContainer, R.color.m3_grey_on_primary_container);
+        mDefaultDescColor = ViewUtil.getTvOnSurfaceVariantColor(context);
+        mFocusedDescColor = ColorUtils.setAlphaComponent(mFocusedTitleColor, mTvRedesign ? 220 : 210);
+        mPadH = Math.round((mTvRedesign ? 20 : 18) * density);
+        mPadV = Math.round((mTvRedesign ? 16 : 14) * density);
+        mThemeResolved = true;
+    }
+
+    private void initViewHolder(ViewHolder vh) {
+        final View itemView = vh != null ? vh.itemView : null;
+        if (itemView == null) {
+            return;
+        }
+        Context context = itemView.getContext();
+        ensureThemeTokens(context);
+        if (VERSION.SDK_INT >= 23) {
+            itemView.setForeground(null);
+        }
+        itemView.setPaddingRelative(mPadH, mPadV, mPadH, mPadV);
+        ViewUtil.applyRoundedOutline(itemView, mCornerRadius);
+    }
+
+    @Override
+    public ViewHolder onCreateViewHolder(ViewGroup parent) {
+        ViewHolder vh = super.onCreateViewHolder(parent);
+        initViewHolder(vh);
+        return vh;
+    }
+
+    @Override
+    public ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
+        if (viewType == VIEW_TYPE_DEFAULT) {
+            return onCreateViewHolder(parent);
+        }
+        ViewHolder vh = super.onCreateViewHolder(parent, viewType);
+        initViewHolder(vh);
+        return vh;
+    }
+
     @Override
     public View onCreateView(LayoutInflater inflater, ViewGroup container) {
         View mainView = super.onCreateView(inflater, container);
         VerticalGridView grid = getActionsGridView();
         if (grid != null) {
             Context context = grid.getContext();
-            boolean tvRedesign = ViewUtil.isTvRedesignEnabled(context);
+            ensureThemeTokens(context);
             float density = context.getResources().getDisplayMetrics().density;
-            int padH = Math.round((tvRedesign ? 20 : 16) * density);
-            int padV = Math.round((tvRedesign ? 16 : 12) * density);
+            int padH = Math.round((mTvRedesign ? 20 : 16) * density);
+            int padV = Math.round((mTvRedesign ? 16 : 12) * density);
             grid.setPaddingRelative(padH, padV, padH, padV);
             grid.setClipToPadding(false);
             grid.setClipChildren(false);
-            grid.setVerticalSpacing(Math.round((tvRedesign ? 20 : 8) * density));
+            grid.setVerticalSpacing(Math.round((mTvRedesign ? 20 : 8) * density));
         }
         return mainView;
     }
@@ -50,45 +123,19 @@ public class M3GuidedActionsStylist extends GuidedActionsStylist {
         if (itemView == null) {
             return;
         }
-        if (VERSION.SDK_INT >= 23) {
-            itemView.setForeground(null);
-        }
-
-        Context context = itemView.getContext();
-        boolean tvRedesign = ViewUtil.isTvRedesignEnabled(context);
-        float density = context.getResources().getDisplayMetrics().density;
-        float cornerRadius = context.getResources().getDimension(R.dimen.m3_card_corner_radius);
-        int focusStrokePx = ViewUtil.getTvFocusStrokePx(context);
-
-        int defaultBg = ViewUtil.getThemeColor(
-                context, R.attr.m3SurfaceContainerHigh, R.color.m3_grey_surface_container_high);
-        int focusedBg = ViewUtil.getThemeColor(
-                context, R.attr.m3PrimaryContainer, R.color.m3_grey_primary_container);
-        int outline = ViewUtil.getThemeColor(
-                context, R.attr.m3Outline, R.color.m3_grey_outline);
-        int defaultTitleColor = ViewUtil.getThemeColor(
-                context, R.attr.m3OnSurface, R.color.m3_on_surface);
-        int focusedTitleColor = ViewUtil.getThemeColor(
-                context, R.attr.m3OnPrimaryContainer, R.color.m3_grey_on_primary_container);
-        int defaultDescColor = ViewUtil.getTvOnSurfaceVariantColor(context);
-        int focusedDescColor = ColorUtils.setAlphaComponent(focusedTitleColor, tvRedesign ? 220 : 210);
-
-        int padH = Math.round((tvRedesign ? 20 : 18) * density);
-        int padV = Math.round((tvRedesign ? 16 : 14) * density);
-        itemView.setPaddingRelative(padH, padV, padH, padV);
-        ViewUtil.applyRoundedOutline(itemView, cornerRadius);
+        ensureThemeTokens(itemView.getContext());
 
         final TextView titleView = vh.getTitleView();
         final TextView descView = vh.getDescriptionView();
         if (titleView != null) {
             titleView.setAlpha(action.isEnabled() ? 1.0f : 0.45f);
-            titleView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            titleView.setTypeface(TYPEFACE_MEDIUM);
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         }
         if (descView != null) {
             descView.setAlpha(action.isEnabled() ? 1.0f : 0.45f);
-            descView.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-            descView.setTextSize(TypedValue.COMPLEX_UNIT_SP, tvRedesign ? 14 : 13);
+            descView.setTypeface(TYPEFACE_REGULAR);
+            descView.setTextSize(TypedValue.COMPLEX_UNIT_SP, mTvRedesign ? 14 : 13);
         }
 
         boolean initiallyFocused = itemView.hasFocus();
@@ -96,17 +143,17 @@ public class M3GuidedActionsStylist extends GuidedActionsStylist {
         applyActionColors(
                 itemView,
                 initiallyFocused,
-                defaultBg,
-                focusedBg,
-                outline,
-                focusStrokePx,
-                cornerRadius,
+                mDefaultBg,
+                mFocusedBg,
+                mOutline,
+                mFocusStrokePx,
+                mCornerRadius,
                 titleView,
                 descView,
-                defaultTitleColor,
-                focusedTitleColor,
-                defaultDescColor,
-                focusedDescColor);
+                mDefaultTitleColor,
+                mFocusedTitleColor,
+                mDefaultDescColor,
+                mFocusedDescColor);
         M3Motion.animateFocusScale(itemView, initiallyFocused, M3Motion.FOCUS_SCALE_SUBTLE);
 
         // Preserve Leanback's own OnFocusChangeListener created before onBindViewHolder
@@ -127,17 +174,17 @@ public class M3GuidedActionsStylist extends GuidedActionsStylist {
             applyActionColors(
                     v,
                     hasFocus,
-                    defaultBg,
-                    focusedBg,
-                    outline,
-                    focusStrokePx,
-                    cornerRadius,
+                    mDefaultBg,
+                    mFocusedBg,
+                    mOutline,
+                    mFocusStrokePx,
+                    mCornerRadius,
                     titleView,
                     descView,
-                    defaultTitleColor,
-                    focusedTitleColor,
-                    defaultDescColor,
-                    focusedDescColor);
+                    mDefaultTitleColor,
+                    mFocusedTitleColor,
+                    mDefaultDescColor,
+                    mFocusedDescColor);
             M3Motion.animateFocusScale(v, hasFocus, M3Motion.FOCUS_SCALE_SUBTLE);
         });
     }

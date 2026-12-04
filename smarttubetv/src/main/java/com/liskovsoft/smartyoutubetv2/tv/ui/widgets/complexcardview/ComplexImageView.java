@@ -3,6 +3,8 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.widgets.complexcardview;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.util.AttributeSet;
 import android.util.TypedValue;
@@ -27,6 +29,7 @@ import java.lang.ref.WeakReference;
 
 public class ComplexImageView extends RelativeLayout {
     private static final long PLAYER_START_DELAY_MS = 2_000;
+    private static final Typeface BADGE_TYPEFACE = Typeface.create("sans-serif-medium", Typeface.BOLD);
     private ImageView mMainImage;
     private ImageView mPreviewImage;
     private EmbedPlayerView mPreviewPlayer;
@@ -78,7 +81,7 @@ public class ComplexImageView extends RelativeLayout {
                 mBadgeText.setBackground(ViewUtil.createRoundedDrawable(
                         androidx.core.content.ContextCompat.getColor(getContext(), R.color.m3_badge_default_bg),
                         0, 0, pillRadius));
-                mBadgeText.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+                mBadgeText.setTypeface(BADGE_TYPEFACE);
                 if (Build.VERSION.SDK_INT >= 21) {
                     mBadgeText.setLetterSpacing(0.04f);
                 }
@@ -136,8 +139,13 @@ public class ComplexImageView extends RelativeLayout {
             return;
         }
 
-        float pillRadius = getResources().getDimension(R.dimen.m3_badge_corner_radius);
-        mBadgeText.setBackground(ViewUtil.createRoundedDrawable(color, 0, 0, pillRadius));
+        Drawable bg = mBadgeText.getBackground();
+        if (bg instanceof GradientDrawable) {
+            ((GradientDrawable) bg).setColor(color);
+        } else {
+            float pillRadius = getResources().getDimension(R.dimen.m3_badge_corner_radius);
+            mBadgeText.setBackground(ViewUtil.createRoundedDrawable(color, 0, 0, pillRadius));
+        }
     }
 
     /**
@@ -188,7 +196,7 @@ public class ComplexImageView extends RelativeLayout {
 
             Glide.with(getContext().getApplicationContext()) // FIX: "You cannot start a load for a destroyed activity"
                     .load(getVideo().previewUrl)
-                    .apply(ViewUtil.glideOptions())
+                    .apply(ViewUtil.glideAnimatedOptions())
                     .into(mPreviewImage);
         } else if (getVideo().videoId != null) {
             if (mCreateAndStartPlayer == null) {
@@ -292,8 +300,10 @@ public class ComplexImageView extends RelativeLayout {
 
     private void setProgressDimensions(int width, int height) {
         ViewGroup.LayoutParams lp = mProgressContainer.getLayoutParams();
-        lp.width = width;
-        mProgressContainer.setLayoutParams(lp);
+        if (lp.width != width) {
+            lp.width = width;
+            mProgressContainer.setLayoutParams(lp);
+        }
     }
 
     private void setPreviewDimensions(int width, int height) {

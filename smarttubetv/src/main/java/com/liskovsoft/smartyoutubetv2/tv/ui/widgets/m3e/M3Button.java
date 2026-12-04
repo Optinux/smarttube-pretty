@@ -30,6 +30,7 @@ public class M3Button extends LinearLayout {
     public static final int STYLE_FILLED = 0;
     public static final int STYLE_TONAL = 1;
     public static final int STYLE_OUTLINED = 2;
+    private static final Typeface LABEL_TYPEFACE = Typeface.create("sans-serif-medium", Typeface.NORMAL);
 
     private int mStyle = STYLE_FILLED;
     private ImageView mIconView;
@@ -92,7 +93,7 @@ public class M3Button extends LinearLayout {
         addView(mIconView, iconLp);
 
         mLabelView = new TextView(context);
-        mLabelView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        mLabelView.setTypeface(LABEL_TYPEFACE);
         mLabelView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         mLabelView.setSingleLine(true);
         mLabelView.setEllipsize(TextUtils.TruncateAt.END);
@@ -125,8 +126,11 @@ public class M3Button extends LinearLayout {
         mTvFocusStrokeEnabled = active;
         mFocusStrokePx = getResources().getDimensionPixelSize(
                 active ? R.dimen.tv_focus_stroke_width : R.dimen.m3_focus_stroke_width);
-        mFocusScale = active ? M3Motion.FOCUS_SCALE_ICON : M3Motion.FOCUS_SCALE_DEFAULT;
-        M3Motion.attachPressFeedback(this, mFocusScale);
+        float newScale = active ? M3Motion.FOCUS_SCALE_ICON : M3Motion.FOCUS_SCALE_DEFAULT;
+        if (newScale != mFocusScale) {
+            mFocusScale = newScale;
+            M3Motion.attachPressFeedback(this, mFocusScale);
+        }
         applyVisualState(hasFocus(), false);
     }
 
@@ -260,7 +264,7 @@ public class M3Button extends LinearLayout {
                 toStrokePx,
                 hasMorphBg ? -1f : targetRadius,
                 (fraction, currentFill) -> {
-                    int blended = ColorUtils.blendARGB(fromContent, toContent, fraction);
+                    int blended = fromContent == toContent ? toContent : ColorUtils.blendARGB(fromContent, toContent, fraction);
                     mLabelView.setTextColor(blended);
                     if (mIconView.getVisibility() == VISIBLE) {
                         M3Motion.setImageTint(mIconView, blended);

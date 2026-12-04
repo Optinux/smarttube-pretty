@@ -36,6 +36,8 @@ import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 public class IconHeaderItemPresenter extends RowHeaderPresenter {
     private static final String TAG = IconHeaderItemPresenter.class.getSimpleName();
+    private static final Typeface TYPEFACE_NORMAL = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    private static final Typeface TYPEFACE_BOLD = Typeface.create("sans-serif-medium", Typeface.BOLD);
     private final int mResId;
     private final String mIconUrl;
     private Drawable mDefaultIcon;
@@ -46,7 +48,23 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
     private int mPrimaryColor;
     private float mPillCornerRadius;
     private int mFocusStrokeWidthPx;
+    private boolean mTvRedesign;
     private boolean mThemeResolved;
+
+    private static class IconHeaderViewHolder extends RowHeaderPresenter.ViewHolder {
+        final ImageView iconView;
+        final TextView label;
+        boolean boldInitialized;
+        boolean lastBold;
+        boolean hasIconTint;
+        int lastIconTint;
+
+        IconHeaderViewHolder(View view) {
+            super(view);
+            iconView = view.findViewById(R.id.header_icon);
+            label = view.findViewById(R.id.header_label);
+        }
+    }
 
     public IconHeaderItemPresenter(int resId, String iconUrl) {
         mResId = resId;
@@ -57,13 +75,14 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
         if (mThemeResolved || context == null) {
             return;
         }
+        mTvRedesign = ViewUtil.isTvRedesignEnabled(context);
         mSecondaryContainerColor = ViewUtil.getThemeColor(context, R.attr.m3SecondaryContainer, R.color.m3_grey_secondary_container);
         mOnSecondaryContainerColor = ViewUtil.getThemeColor(context, R.attr.m3OnSecondaryContainer, R.color.m3_grey_on_secondary_container);
         mOnSurfaceVariantColor = ViewUtil.getTvOnSurfaceVariantColor(context);
         mOutlineColor = ViewUtil.getThemeColor(context, R.attr.m3Outline, R.color.m3_grey_outline);
         mPrimaryColor = ViewUtil.getThemeColor(context, R.attr.m3Primary, R.color.m3_grey_primary);
         mPillCornerRadius = context.getResources().getDimension(R.dimen.m3_pill_corner_radius);
-        mFocusStrokeWidthPx = ViewUtil.isTvRedesignEnabled(context)
+        mFocusStrokeWidthPx = mTvRedesign
                 ? ViewUtil.getTvFocusStrokePx(context)
                 : Math.max(1, Math.round(1.5f * context.getResources().getDisplayMetrics().density));
         mThemeResolved = true;
@@ -75,28 +94,28 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
         ensureThemeTokens(context);
         LayoutInflater inflater = (LayoutInflater) context
                 .getSystemService(Context.LAYOUT_INFLATER_SERVICE);
-        mDefaultIcon = new ColorDrawable(Color.TRANSPARENT);
+        if (mDefaultIcon == null) {
+            mDefaultIcon = new ColorDrawable(Color.TRANSPARENT);
+        }
 
         View view = inflater.inflate(R.layout.icon_header_item, viewGroup, false);
         view.setBackground(ViewUtil.createRoundedDrawable(Color.TRANSPARENT, Color.TRANSPARENT, 0, mPillCornerRadius));
-        if (ViewUtil.isTvRedesignEnabled(context)) {
+        IconHeaderViewHolder holder = new IconHeaderViewHolder(view);
+        if (mTvRedesign) {
             float density = context.getResources().getDisplayMetrics().density;
             view.setMinimumHeight(Math.round(48 * density));
-            ImageView iconView = view.findViewById(R.id.header_icon);
-            if (iconView != null && iconView.getLayoutParams() instanceof LinearLayout.LayoutParams) {
-                ((LinearLayout.LayoutParams) iconView.getLayoutParams()).gravity = Gravity.CENTER_VERTICAL;
+            if (holder.iconView != null && holder.iconView.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                ((LinearLayout.LayoutParams) holder.iconView.getLayoutParams()).gravity = Gravity.CENTER_VERTICAL;
             }
-            TextView label = view.findViewById(R.id.header_label);
-            if (label != null) {
-                label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
-                label.setIncludeFontPadding(false);
-                if (label.getLayoutParams() instanceof LinearLayout.LayoutParams) {
-                    ((LinearLayout.LayoutParams) label.getLayoutParams()).gravity = Gravity.CENTER_VERTICAL;
+            if (holder.label != null) {
+                holder.label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+                holder.label.setIncludeFontPadding(false);
+                if (holder.label.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                    ((LinearLayout.LayoutParams) holder.label.getLayoutParams()).gravity = Gravity.CENTER_VERTICAL;
                 }
             }
         }
 
-        ViewHolder holder = new ViewHolder(view);
         applySelectLevel(holder);
         return holder;
     }
@@ -114,14 +133,20 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
         View rootView = viewHolder.view;
         rootView.setFocusable(true);
 
-        ImageView iconView = rootView.findViewById(R.id.header_icon);
+        IconHeaderViewHolder vh = viewHolder instanceof IconHeaderViewHolder ? (IconHeaderViewHolder) viewHolder : null;
+        ImageView iconView = vh != null ? vh.iconView : rootView.findViewById(R.id.header_icon);
         if (iconView != null) {
             if (mIconUrl != null) {
                 ImageViewCompat.setImageTintList(iconView, null);
                 iconView.clearColorFilter();
+                if (vh != null) {
+                    vh.hasIconTint = false;
+                }
                 Glide.with(rootView.getContext())
                         .load(mIconUrl)
-                        .apply(ViewUtil.glideOptions().circleCrop().error(mDefaultIcon))
+                        .apply(ViewUtil.glideStaticOptions())
+                        .circleCrop()
+                        .error(mDefaultIcon)
                         .listener(mErrorListener)
                         .transition(ViewUtil.glideCrossFade(rootView.getContext()))
                         .into(iconView);
@@ -133,7 +158,7 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
             }
         }
 
-        TextView label = rootView.findViewById(R.id.header_label);
+        TextView label = vh != null ? vh.label : rootView.findViewById(R.id.header_label);
         if (label != null) {
             label.setText(headerItem.getName());
         }
@@ -147,7 +172,11 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
     public void onUnbindViewHolder(Presenter.ViewHolder viewHolder) {
         if (viewHolder != null && viewHolder.view != null) {
             M3Motion.resetOnUnbind(viewHolder.view);
-            ImageView iconView = viewHolder.view.findViewById(R.id.header_icon);
+            IconHeaderViewHolder vh = viewHolder instanceof IconHeaderViewHolder ? (IconHeaderViewHolder) viewHolder : null;
+            ImageView iconView = vh != null ? vh.iconView : viewHolder.view.findViewById(R.id.header_icon);
+            if (vh != null) {
+                vh.hasIconTint = false;
+            }
             if (iconView != null) {
                 Glide.with(viewHolder.view.getContext()).clear(iconView);
                 iconView.setScaleX(1.0f);
@@ -182,15 +211,22 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
                     ColorUtils.setAlphaComponent(mOutlineColor, strokeAlpha));
         }
 
-        TextView label = holder.view.findViewById(R.id.header_label);
+        IconHeaderViewHolder vh = holder instanceof IconHeaderViewHolder ? (IconHeaderViewHolder) holder : null;
+        TextView label = vh != null ? vh.label : holder.view.findViewById(R.id.header_label);
         if (label != null) {
-            boolean tvRedesign = ViewUtil.isTvRedesignEnabled(holder.view.getContext());
             label.setTextColor(ColorUtils.blendARGB(mOnSurfaceVariantColor, mOnSecondaryContainerColor, level));
             label.setAlpha(1.0f);
-            label.setTypeface(Typeface.create("sans-serif-medium", (!tvRedesign && level > 0.5f) ? Typeface.BOLD : Typeface.NORMAL));
+            boolean bold = !mTvRedesign && level > 0.5f;
+            if (vh == null || !vh.boldInitialized || vh.lastBold != bold) {
+                label.setTypeface(bold ? TYPEFACE_BOLD : TYPEFACE_NORMAL);
+                if (vh != null) {
+                    vh.lastBold = bold;
+                    vh.boldInitialized = true;
+                }
+            }
         }
 
-        ImageView iconView = holder.view.findViewById(R.id.header_icon);
+        ImageView iconView = vh != null ? vh.iconView : holder.view.findViewById(R.id.header_icon);
         if (iconView != null) {
             iconView.setAlpha(1.0f);
             float iconScale = 1.0f + 0.10f * level;
@@ -198,9 +234,18 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
             iconView.setScaleY(iconScale);
             if (mIconUrl == null && mResId > 0) {
                 int iconTint = ColorUtils.blendARGB(mOnSurfaceVariantColor, mPrimaryColor, level);
-                ImageViewCompat.setImageTintList(iconView, ColorStateList.valueOf(iconTint));
-            } else {
+                if (vh == null || !vh.hasIconTint || vh.lastIconTint != iconTint) {
+                    ImageViewCompat.setImageTintList(iconView, ColorStateList.valueOf(iconTint));
+                    if (vh != null) {
+                        vh.lastIconTint = iconTint;
+                        vh.hasIconTint = true;
+                    }
+                }
+            } else if (vh == null || vh.hasIconTint) {
                 ImageViewCompat.setImageTintList(iconView, null);
+                if (vh != null) {
+                    vh.hasIconTint = false;
+                }
             }
         }
     }

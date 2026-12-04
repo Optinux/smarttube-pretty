@@ -81,13 +81,14 @@ public class ChannelUploadsFragment extends VideoGridFragment implements Channel
             return;
         }
 
-        int safeH = getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_horizontal);
         int safeV = getResources().getDimensionPixelSize(R.dimen.tv_safe_margin_vertical);
-        browseGrid.setPaddingRelative(
-                Math.max(browseGrid.getPaddingStart(), safeH),
-                safeV,
-                Math.max(browseGrid.getPaddingEnd(), safeH),
-                Math.max(browseGrid.getPaddingBottom(), safeV));
+        if (browseGrid.getPaddingTop() != safeV) {
+            browseGrid.setPaddingRelative(
+                    browseGrid.getPaddingStart(),
+                    safeV,
+                    browseGrid.getPaddingEnd(),
+                    browseGrid.getPaddingBottom());
+        }
     }
 
     @Override

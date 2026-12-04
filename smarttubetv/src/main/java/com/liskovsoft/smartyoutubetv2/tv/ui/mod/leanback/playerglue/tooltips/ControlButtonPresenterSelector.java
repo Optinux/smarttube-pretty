@@ -487,7 +487,7 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
                         hasFocus ? mFocusedStrokePx : 0,
                         cornerRadius,
                         (fraction, currentFill) -> {
-                            int blendedTint = ColorUtils.blendARGB(fromTint, toTint, fraction);
+                            int blendedTint = fromTint == toTint ? toTint : ColorUtils.blendARGB(fromTint, toTint, fraction);
                             if (!mPreserveIconColor) {
                                 M3Motion.setImageTint(mIconView, blendedTint);
                             }

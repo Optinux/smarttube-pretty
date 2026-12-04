@@ -480,15 +480,24 @@ public class ChannelHeaderPresenter extends RowPresenter {
     }
 
     private static void applyOrbFocusRing(SearchOrbView orb, boolean focused, int outlineColor, int focusStrokePx) {
-        if (!focused) {
-            orb.setForeground(null);
-            return;
+        Drawable existing = orb.getForeground();
+        GradientDrawable ring;
+        if (existing instanceof GradientDrawable) {
+            ring = (GradientDrawable) existing;
+        } else {
+            if (!focused) {
+                return;
+            }
+            ring = new GradientDrawable();
+            ring.setShape(GradientDrawable.OVAL);
+            ring.setColor(Color.TRANSPARENT);
+            orb.setForeground(ring);
         }
-        GradientDrawable ring = new GradientDrawable();
-        ring.setShape(GradientDrawable.OVAL);
-        ring.setColor(Color.TRANSPARENT);
-        ring.setStroke(focusStrokePx, outlineColor);
-        orb.setForeground(ring);
+        if (focused) {
+            ring.setStroke(focusStrokePx, outlineColor);
+        } else {
+            ring.setStroke(0, Color.TRANSPARENT);
+        }
     }
 
     /**

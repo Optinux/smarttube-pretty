@@ -686,7 +686,7 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
     private static void loadIcon(Context context, SearchOrbView view, String url, int iconWidth, int iconHeight, boolean useCache) {
         Glide.with(context)
                 .load(url)
-                .apply(ViewUtil.glideOptions())
+                .apply(ViewUtil.glideStaticOptions())
                 .diskCacheStrategy(useCache ? DiskCacheStrategy.ALL : DiskCacheStrategy.NONE)
                 .circleCrop() // resize image
                 .into(new SimpleTarget<Drawable>(iconWidth, iconHeight) {

@@ -3,6 +3,8 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.widgets.m3e;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.util.TypedValue;
@@ -26,6 +28,9 @@ import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
  * value cycling / segmented pills, and stepper adjustments via D-pad or click.
  */
 public class M3QuickToggleRow extends LinearLayout {
+    private static final Typeface TYPEFACE_MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    private static final Typeface TYPEFACE_REGULAR = Typeface.create("sans-serif", Typeface.NORMAL);
+
     public interface OnStepListener {
         void onStep(int delta);
     }
@@ -95,14 +100,14 @@ public class M3QuickToggleRow extends LinearLayout {
         textColLp.setMarginEnd(Math.round(12 * density));
 
         mTitleView = new TextView(context);
-        mTitleView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        mTitleView.setTypeface(TYPEFACE_MEDIUM);
         mTitleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         mTitleView.setSingleLine(true);
         mTitleView.setEllipsize(TextUtils.TruncateAt.END);
         textCol.addView(mTitleView);
 
         mSubtitleView = new TextView(context);
-        mSubtitleView.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        mSubtitleView.setTypeface(TYPEFACE_REGULAR);
         mSubtitleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         mSubtitleView.setSingleLine(true);
         mSubtitleView.setEllipsize(TextUtils.TruncateAt.END);
@@ -112,7 +117,7 @@ public class M3QuickToggleRow extends LinearLayout {
         addView(textCol, textColLp);
 
         mValuePill = new TextView(context);
-        mValuePill.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        mValuePill.setTypeface(TYPEFACE_MEDIUM);
         mValuePill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         mValuePill.setSingleLine(true);
         mValuePill.setEllipsize(TextUtils.TruncateAt.END);
@@ -189,8 +194,17 @@ public class M3QuickToggleRow extends LinearLayout {
         } else {
             mValuePill.setText(text);
         }
-        float pillRadius = getResources().getDimension(R.dimen.m3_pill_corner_radius);
-        mValuePill.setBackground(ViewUtil.createRoundedDrawable(mPrimaryContainer, 0, 0, pillRadius));
+        updateValuePillStyle();
+    }
+
+    private void updateValuePillStyle() {
+        Drawable bg = mValuePill.getBackground();
+        if (bg instanceof GradientDrawable) {
+            ((GradientDrawable) bg).setColor(mPrimaryContainer);
+        } else {
+            float pillRadius = getResources().getDimension(R.dimen.m3_pill_corner_radius);
+            mValuePill.setBackground(ViewUtil.createRoundedDrawable(mPrimaryContainer, 0, 0, pillRadius));
+        }
         mValuePill.setTextColor(mOnPrimaryContainer);
     }
 
@@ -221,9 +235,7 @@ public class M3QuickToggleRow extends LinearLayout {
         mSwitch.refreshThemeColors();
         applyVisualState(hasFocus(), false);
         if (mValuePill.getVisibility() == VISIBLE) {
-            float pillRadius = getResources().getDimension(R.dimen.m3_pill_corner_radius);
-            mValuePill.setBackground(ViewUtil.createRoundedDrawable(mPrimaryContainer, 0, 0, pillRadius));
-            mValuePill.setTextColor(mOnPrimaryContainer);
+            updateValuePillStyle();
         }
     }
 
@@ -287,14 +299,20 @@ public class M3QuickToggleRow extends LinearLayout {
                 mOuterRadiusPx,
                 mSegmentedRadii,
                 (fraction, currentFill) -> {
-                    mTitleView.setTextColor(ColorUtils.blendARGB(fromTitle, toTitle, fraction));
-                    mSubtitleView.setTextColor(ColorUtils.blendARGB(fromSub, toSub, fraction));
+                    mTitleView.setTextColor(fromTitle == toTitle ? toTitle : ColorUtils.blendARGB(fromTitle, toTitle, fraction));
+                    mSubtitleView.setTextColor(fromSub == toSub ? toSub : ColorUtils.blendARGB(fromSub, toSub, fraction));
                     if (mIconView.getVisibility() == VISIBLE) {
-                        M3Motion.setImageTint(mIconView, ColorUtils.blendARGB(mOnSurfaceVariant, mOnSecondaryContainer, focused ? fraction : 1f - fraction));
+                        int iconColor = mOnSurfaceVariant == mOnSecondaryContainer
+                                ? mOnSecondaryContainer
+                                : ColorUtils.blendARGB(mOnSurfaceVariant, mOnSecondaryContainer, focused ? fraction : 1f - fraction);
+                        M3Motion.setImageTint(mIconView, iconColor);
                     }
                     if (mTrailingIcon.getVisibility() == VISIBLE) {
                         int restingColor = mTrailingAccentTint ? mPrimary : mOnSurfaceVariant;
-                        M3Motion.setImageTint(mTrailingIcon, ColorUtils.blendARGB(restingColor, mOnSecondaryContainer, focused ? fraction : 1f - fraction));
+                        int trailingColor = restingColor == mOnSecondaryContainer
+                                ? mOnSecondaryContainer
+                                : ColorUtils.blendARGB(restingColor, mOnSecondaryContainer, focused ? fraction : 1f - fraction);
+                        M3Motion.setImageTint(mTrailingIcon, trailingColor);
                     }
                 });
     }

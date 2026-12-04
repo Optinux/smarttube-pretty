@@ -173,11 +173,13 @@ public class ErrorDialogFragment extends ErrorSupportFragment implements BrowseS
             buttonView.setLayoutParams(btnLp);
         }
 
+        final int[] lastAvailWidth = {-1};
         root.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
             int availWidth = Math.max(0, (right - left) - safeH * 2);
-            if (availWidth <= 0) {
+            if (availWidth <= 0 || availWidth == lastAvailWidth[0]) {
                 return;
             }
+            lastAvailWidth[0] = availWidth;
             int cappedCardWidth = Math.min(maxCardWidthPx, availWidth);
             int maxContentWidth = Math.max(0, cappedCardWidth - cardPadH * 2);
             container.setMinimumWidth(Math.min(minCardWidthPx, cappedCardWidth));

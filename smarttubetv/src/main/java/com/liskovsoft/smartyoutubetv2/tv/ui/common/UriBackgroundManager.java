@@ -36,6 +36,12 @@ public class UriBackgroundManager {
     private static final String TAG = UriBackgroundManager.class.getSimpleName();
     private static final int BACKGROUND_UPDATE_DELAY_MS = 300;
     private static final int AMBIENT_UPDATE_DELAY_MS = 260;
+    private static final RequestOptions AMBIENT_GLIDE_OPTIONS = new RequestOptions()
+            .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
+            .skipMemoryCache(false)
+            .override(160, 90)
+            .centerCrop()
+            .autoClone();
     private Uri mBackgroundURI;
     private Drawable mDefaultBackground;
     private DisplayMetrics mMetrics;
@@ -47,6 +53,37 @@ public class UriBackgroundManager {
     private final Activity mActivity;
     private final Handler mHandler;
     private int mBackgroundColor = -1;
+    private boolean mAmbientTokensResolved;
+    private int mBaseSurfaceColor;
+    private int mThemePrimaryColor;
+    private boolean mIsOledScheme;
+    private final AmbientSlot[] mAmbientSlots = new AmbientSlot[2];
+    private int mAmbientSlotIndex;
+
+    private static final class AmbientSlot {
+        final ColorDrawable baseLayer;
+        final GradientDrawable leftUndertone;
+        final GradientDrawable rightGlow;
+        final int[] rightGlowColors;
+        final LayerDrawable layerDrawable;
+
+        AmbientSlot(int baseSurface, int themePrimary, boolean isOled, float glowRadius) {
+            baseLayer = new ColorDrawable(baseSurface);
+            int subtleThemeAlpha = isOled ? 0x10 : 0x1A;
+            leftUndertone = new GradientDrawable(
+                    GradientDrawable.Orientation.BL_TR,
+                    new int[]{
+                            ColorUtils.setAlphaComponent(themePrimary, subtleThemeAlpha),
+                            Color.TRANSPARENT
+                    });
+            rightGlowColors = new int[]{Color.TRANSPARENT, Color.TRANSPARENT, Color.TRANSPARENT};
+            rightGlow = new GradientDrawable(GradientDrawable.Orientation.TR_BL, rightGlowColors);
+            rightGlow.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+            rightGlow.setGradientCenter(0.82f, 0.14f);
+            rightGlow.setGradientRadius(glowRadius);
+            layerDrawable = new LayerDrawable(new Drawable[]{baseLayer, leftUndertone, rightGlow});
+        }
+    }
 
     public UriBackgroundManager(Activity activity) {
         mActivity = activity;
@@ -83,6 +120,9 @@ public class UriBackgroundManager {
 
     public void setBackgroundFrom(@Nullable Video item) {
         if (mBackgroundManager == null || mActivity == null || mActivity.isFinishing()) {
+            return;
+        }
+        if (mActivity.findViewById(R.id.video_surface) != null) {
             return;
         }
         String imageUrl = item != null
@@ -124,11 +164,7 @@ public class UriBackgroundManager {
         Glide.with(mActivity.getApplicationContext())
                 .asBitmap()
                 .load(imageUrl)
-                .apply(new RequestOptions()
-                        .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
-                        .skipMemoryCache(false)
-                        .override(160, 90)
-                        .centerCrop())
+                .apply(AMBIENT_GLIDE_OPTIONS)
                 .into(new SimpleTarget<Bitmap>(160, 90) {
                     @Override
                     public void onResourceReady(@NonNull Bitmap resource, @Nullable Transition<? super Bitmap> transition) {
@@ -148,11 +184,22 @@ public class UriBackgroundManager {
                 });
     }
 
+    private void ensureAmbientThemeTokens() {
+        if (mAmbientTokensResolved || mActivity == null) {
+            return;
+        }
+        mBaseSurfaceColor = ViewUtil.getThemeColor(mActivity, R.attr.m3Surface, R.color.m3_grey_surface);
+        mThemePrimaryColor = ViewUtil.getThemeColor(mActivity, R.attr.m3Primary, R.color.m3_grey_primary);
+        mIsOledScheme = MainUIData.instance(mActivity).isOledScheme();
+        mAmbientTokensResolved = true;
+    }
+
     private int extractAmbientColor(Bitmap bitmap) {
+        ensureAmbientThemeTokens();
         int width = bitmap.getWidth();
         int height = bitmap.getHeight();
         if (width <= 0 || height <= 0) {
-            return ViewUtil.getThemeColor(mActivity, R.attr.m3Primary, R.color.m3_grey_primary);
+            return mThemePrimaryColor;
         }
 
         long sumR = 0;
@@ -180,7 +227,7 @@ public class UriBackgroundManager {
         }
 
         if (weightSum == 0) {
-            return ViewUtil.getThemeColor(mActivity, R.attr.m3Primary, R.color.m3_grey_primary);
+            return mThemePrimaryColor;
         }
         int avg = Color.rgb(
                 (int) (sumR / weightSum),
@@ -193,34 +240,23 @@ public class UriBackgroundManager {
     }
 
     private Drawable buildAmbientDrawable(int accentColor) {
-        int baseSurface = ViewUtil.getThemeColor(mActivity, R.attr.m3Surface, R.color.m3_grey_surface);
-        int themePrimary = ViewUtil.getThemeColor(mActivity, R.attr.m3Primary, R.color.m3_grey_primary);
-        boolean isOled = MainUIData.instance(mActivity).isOledScheme();
+        ensureAmbientThemeTokens();
+        int glowAlpha = mIsOledScheme ? 0x26 : 0x4C;
+        int midGlowAlpha = mIsOledScheme ? 0x10 : 0x22;
+        float glowRadius = Math.max(mMetrics.widthPixels, mMetrics.heightPixels) * 0.78f;
 
-        ColorDrawable baseLayer = new ColorDrawable(baseSurface);
+        AmbientSlot slot = mAmbientSlots[mAmbientSlotIndex];
+        if (slot == null) {
+            slot = new AmbientSlot(mBaseSurfaceColor, mThemePrimaryColor, mIsOledScheme, glowRadius);
+            mAmbientSlots[mAmbientSlotIndex] = slot;
+        }
+        mAmbientSlotIndex = 1 - mAmbientSlotIndex;
 
-        int glowAlpha = isOled ? 0x26 : 0x4C;
-        int midGlowAlpha = isOled ? 0x10 : 0x22;
-        GradientDrawable rightGlow = new GradientDrawable(
-                GradientDrawable.Orientation.TR_BL,
-                new int[]{
-                        ColorUtils.setAlphaComponent(accentColor, glowAlpha),
-                        ColorUtils.setAlphaComponent(accentColor, midGlowAlpha),
-                        Color.TRANSPARENT
-                });
-        rightGlow.setGradientType(GradientDrawable.RADIAL_GRADIENT);
-        rightGlow.setGradientCenter(0.82f, 0.14f);
-        rightGlow.setGradientRadius(Math.max(mMetrics.widthPixels, mMetrics.heightPixels) * 0.78f);
-
-        int subtleThemeAlpha = isOled ? 0x10 : 0x1A;
-        GradientDrawable leftUndertone = new GradientDrawable(
-                GradientDrawable.Orientation.BL_TR,
-                new int[]{
-                        ColorUtils.setAlphaComponent(themePrimary, subtleThemeAlpha),
-                        Color.TRANSPARENT
-                });
-
-        return new LayerDrawable(new Drawable[]{baseLayer, leftUndertone, rightGlow});
+        slot.rightGlowColors[0] = ColorUtils.setAlphaComponent(accentColor, glowAlpha);
+        slot.rightGlowColors[1] = ColorUtils.setAlphaComponent(accentColor, midGlowAlpha);
+        slot.rightGlowColors[2] = Color.TRANSPARENT;
+        slot.rightGlow.setColors(slot.rightGlowColors);
+        return slot.layerDrawable;
     }
 
     public void onStart() {
@@ -242,6 +278,8 @@ public class UriBackgroundManager {
         if (mAmbientTask != null) {
             mHandler.removeCallbacks(mAmbientTask);
         }
+        mAmbientSlots[0] = null;
+        mAmbientSlots[1] = null;
         mBackgroundManager = null;
     }
 
@@ -286,14 +324,12 @@ public class UriBackgroundManager {
         int width = mMetrics.widthPixels;
         int height = mMetrics.heightPixels;
 
-        RequestOptions options = ViewUtil.glideOptions()
-                .centerCrop()
-                .error(mDefaultBackground);
-
         Glide.with(mActivity)
                 .asBitmap()
                 .load(uri)
-                .apply(options)
+                .apply(ViewUtil.glideStaticOptions())
+                .centerCrop()
+                .error(mDefaultBackground)
                 .into(new SimpleTarget<Bitmap>(width, height) {
                     @Override
                     public void onResourceReady(

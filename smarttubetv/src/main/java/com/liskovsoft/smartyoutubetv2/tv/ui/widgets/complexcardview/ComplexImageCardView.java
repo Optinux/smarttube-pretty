@@ -1,8 +1,6 @@
 package com.liskovsoft.smartyoutubetv2.tv.ui.widgets.complexcardview;
 
 import android.content.Context;
-import android.os.Handler;
-import android.os.Looper;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.widget.ImageView.ScaleType;
@@ -15,7 +13,10 @@ import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 public class ComplexImageCardView extends ImageCardView {
     private ComplexImageView mComplexImageView;
-    private Handler mHandler;
+    private TextView mTitleView;
+    private TextView mContentView;
+    private Runnable mTitleMarqueeRunnable;
+    private Runnable mContentMarqueeRunnable;
     private boolean mIsCardTextAutoScrollEnabled;
     private boolean mIsBadgeEnabled;
 
@@ -39,46 +40,55 @@ public class ComplexImageCardView extends ImageCardView {
 
     private void init() {
         mComplexImageView = findViewById(R.id.main_image_wrapper);
-        mHandler = new Handler(Looper.getMainLooper());
+        mTitleView = findViewById(R.id.title_text);
+        mContentView = findViewById(R.id.content_text);
         if (ViewUtil.isTvRedesignEnabled(getContext())) {
-            TextView titleView = findViewById(R.id.title_text);
-            if (titleView != null) {
-                titleView.setEllipsize(TextUtils.TruncateAt.END);
-                titleView.setIncludeFontPadding(false);
+            if (mTitleView != null) {
+                mTitleView.setEllipsize(TextUtils.TruncateAt.END);
+                mTitleView.setIncludeFontPadding(false);
             }
-            TextView contentView = findViewById(R.id.content_text);
-            if (contentView != null) {
-                contentView.setEllipsize(TextUtils.TruncateAt.END);
-                contentView.setIncludeFontPadding(false);
+            if (mContentView != null) {
+                mContentView.setEllipsize(TextUtils.TruncateAt.END);
+                mContentView.setIncludeFontPadding(false);
             }
         }
+    }
+
+    public TextView getTitleView() {
+        return mTitleView;
+    }
+
+    public TextView getContentView() {
+        return mContentView;
     }
 
     private void enableTitleAnimation(boolean enable) {
-        enableTextAnimation(findViewById(R.id.title_text), enable);
+        if (mTitleView == null) {
+            return;
+        }
+        if (enable && mTitleMarqueeRunnable == null) {
+            mTitleMarqueeRunnable = () -> ViewUtil.enableMarquee(mTitleView);
+        }
+        enableTextAnimation(mTitleView, mTitleMarqueeRunnable, enable);
     }
 
     private void enableContentAnimation(boolean enable) {
-        enableTextAnimation(findViewById(R.id.content_text), enable);
-    }
-
-    private void enableTextAnimation(TextView view, boolean enable) {
-        if (view == null) {
+        if (mContentView == null) {
             return;
         }
+        if (enable && mContentMarqueeRunnable == null) {
+            mContentMarqueeRunnable = () -> ViewUtil.enableMarquee(mContentView);
+        }
+        enableTextAnimation(mContentView, mContentMarqueeRunnable, enable);
+    }
 
+    private static void enableTextAnimation(TextView view, Runnable marqueeRunnable, boolean enable) {
+        if (marqueeRunnable != null) {
+            view.removeCallbacks(marqueeRunnable);
+        }
         if (enable) {
-            Runnable enableMarquee = () -> ViewUtil.enableMarquee(view);
-
-            mHandler.postDelayed(enableMarquee, 1_000);
-
-            view.setTag(enableMarquee);
+            view.postDelayed(marqueeRunnable, 1_000);
         } else {
-            if (view.getTag() instanceof Runnable) {
-                mHandler.removeCallbacks((Runnable) view.getTag());
-                view.setTag(null);
-            }
-
             ViewUtil.disableMarquee(view);
         }
     }
@@ -153,25 +163,21 @@ public class ComplexImageCardView extends ImageCardView {
     }
 
     public void setTitleLinesNum(int lines) {
-        TextView titleView = findViewById(R.id.title_text);
-
-        if (titleView == null || lines <= 0) {
+        if (mTitleView == null || lines <= 0) {
             return;
         }
 
-        titleView.setMaxLines(lines);
-        titleView.setLines(lines);
+        mTitleView.setMaxLines(lines);
+        mTitleView.setLines(lines);
     }
 
     public void setContentLinesNum(int lines) {
-        TextView contentView = findViewById(R.id.content_text);
-
-        if (contentView == null || lines <= 0) {
+        if (mContentView == null || lines <= 0) {
             return;
         }
 
-        contentView.setMaxLines(lines);
-        contentView.setLines(lines);
+        mContentView.setMaxLines(lines);
+        mContentView.setLines(lines);
     }
 
     public void enableBadge(boolean enabled) {
@@ -183,16 +189,16 @@ public class ComplexImageCardView extends ImageCardView {
     }
 
     public void setTextScrollSpeed(float speed) {
-        ViewUtil.setTextScrollSpeed(findViewById(R.id.title_text), speed);
-        ViewUtil.setTextScrollSpeed(findViewById(R.id.content_text), speed);
+        ViewUtil.setTextScrollSpeed(mTitleView, speed);
+        ViewUtil.setTextScrollSpeed(mContentView, speed);
     }
 
     public void enableTitle(boolean enabled) {
-        ViewUtil.enableView(findViewById(R.id.title_text), enabled);
+        ViewUtil.enableView(mTitleView, enabled);
     }
 
     public void enableContent(boolean enabled) {
-        ViewUtil.enableView(findViewById(R.id.content_text), enabled);
+        ViewUtil.enableView(mContentView, enabled);
     }
 
     /**
